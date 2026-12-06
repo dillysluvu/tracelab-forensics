@@ -322,23 +322,22 @@ export function ChallengeDossier({
               ))}
 
               {hexPreview && (
-                <div className="panel" style={{ background: 'var(--bg-canvas)', marginTop: '0.25rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                    <div>
-                      <strong className="mono">{hexPreview.filename}</strong>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--evidence)' }}>
-                        Magic: {hexPreview.magic}
-                      </div>
-                    </div>
-                    <button type="button" className="btn btn-sm" onClick={() => setHexPreview(null)}>
+                <div className="hex-console" style={{ marginTop: '0.35rem' }}>
+                  <div className="code-chrome-bar">
+                    <span>
+                      <strong className="mono" style={{ color: '#f8fafc' }}>{hexPreview.filename}</strong>
+                      {' · '}
+                      <span style={{ color: '#fbbf24' }}>{hexPreview.magic}</span>
+                    </span>
+                    <button type="button" className="code-copy-btn" onClick={() => setHexPreview(null)}>
                       Đóng
                     </button>
                   </div>
                   <pre className="hex-dump">{hexPreview.hexDump}</pre>
                   {hexPreview.stringsPreview.length > 0 && (
-                    <div style={{ marginTop: '0.6rem' }}>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginBottom: 4 }}>
-                        Chuỗi ASCII nổi bật:
+                    <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                      <div style={{ fontSize: '0.74rem', color: '#94a3b8', padding: '0.45rem 0.9rem 0' }}>
+                        ASCII Strings Preview
                       </div>
                       <pre className="hex-dump">{hexPreview.stringsPreview.join('\n')}</pre>
                     </div>
@@ -348,11 +347,11 @@ export function ChallengeDossier({
             </div>
           )}
 
-          <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.9rem' }}>
+          <div>
             {challenge.has_flag_check ? (
-              <form onSubmit={handleSubmitFlag} style={{ display: 'grid', gap: '0.5rem' }}>
+              <form onSubmit={handleSubmitFlag} className="flag-submit-box">
                 <label htmlFor={`flag-${challenge.id}`} style={{ fontWeight: 600, fontSize: '0.9rem' }}>
-                  Nộp Flag ({challenge.flag_format})
+                  Kiểm tra Flag ({challenge.flag_format})
                 </label>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
                   <input
@@ -365,7 +364,7 @@ export function ChallengeDossier({
                   />
                   <button type="submit" className="btn btn-primary" disabled={submitting} style={{ whiteSpace: 'nowrap' }}>
                     <Flag size={15} />
-                    <span>{submitting ? 'Đang chấm...' : 'Kiểm tra'}</span>
+                    <span>{submitting ? 'Đang chấm...' : 'Nộp Flag'}</span>
                   </button>
                 </div>
                 {submitFeedback && (
@@ -375,7 +374,7 @@ export function ChallengeDossier({
                 )}
               </form>
             ) : (
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem' }}>
+              <div className="flag-submit-box" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem' }}>
                 <span style={{ fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
                   Định dạng Flag tham khảo: <code className="md-inline-code">{challenge.flag_format}</code>
                 </span>

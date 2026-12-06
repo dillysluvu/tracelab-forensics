@@ -8,21 +8,25 @@
     color-scheme: light;
   }
 
-  --bg-canvas: light-dark(#f6f8fb, #0a0f1a);
-  --bg-surface: light-dark(#ffffff, #111827);
-  --bg-subtle: light-dark(#edf1f7, #1a2334);
-  --bg-code: light-dark(#f1f5fa, #070b14);
+  --bg-canvas: light-dark(#f4f6fa, #070b14);
+  --bg-sidebar: light-dark(#ffffff, #0b1120);
+  --bg-surface: light-dark(#ffffff, #0f172a);
+  --bg-subtle: light-dark(#edf1f7, #162033);
+  --bg-code: light-dark(#0f172a, #060a12);
+  --ink-code: #e2e8f0;
 
-  --ink-primary: light-dark(#0f172a, #e8eef8);
+  --ink-primary: light-dark(#0f172a, #eef3fb);
   --ink-secondary: light-dark(#334155, #cbd5e1);
-  --ink-muted: light-dark(#64748b, #8b9bb4);
+  --ink-muted: light-dark(#64748b, #8b9db7);
 
-  --border-subtle: light-dark(#e2e8f0, #1f2b3e);
-  --border-strong: light-dark(#cbd5e1, #31415a);
+  --border-subtle: light-dark(#e2e8f0, #1d293f);
+  --border-strong: light-dark(#cbd5e1, #2e405e);
 
-  --accent: light-dark(#1d5fa8, #4ea1f3);
-  --accent-hover: light-dark(#164a85, #72b6f7);
-  --accent-soft: light-dark(#e6f0fc, #162944);
+  --accent: light-dark(#1d5fa8, #38bdf8);
+  --accent-solid: light-dark(#2563eb, #0284c7);
+  --accent-hover: light-dark(#1d4ed8, #0ea5e9);
+  --accent-soft: light-dark(#e8f1fd, #132540);
+  --brand-grad: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
 
   --evidence: light-dark(#b45309, #f59e0b);
   --evidence-soft: light-dark(#fef3c7, #2b1e08);
@@ -33,19 +37,21 @@
   --danger: light-dark(#b91c1c, #f87171);
   --danger-soft: light-dark(#fee2e2, #321518);
 
-  --track-triage: light-dark(#1d5fa8, #53a6f8);
+  --track-triage: light-dark(#2563eb, #60a5fa);
   --track-stego: light-dark(#7c3aed, #a78bfa);
   --track-network: light-dark(#0284c7, #38bdf8);
   --track-disk: light-dark(#b45309, #fbbf24);
   --track-memory: light-dark(#be123c, #fb7185);
 
-  --shadow-sm: light-dark(0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(0, 0, 0, 0.25));
-  --shadow-md: light-dark(0 6px 20px -4px rgba(15, 23, 42, 0.08), 0 8px 24px -4px rgba(0, 0, 0, 0.38));
+  --surface-highlight: light-dark(inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.05));
+  --shadow-sm: light-dark(0 1px 3px rgba(15, 23, 42, 0.05), 0 2px 6px rgba(0, 0, 0, 0.35));
+  --shadow-md: light-dark(0 10px 28px -6px rgba(15, 23, 42, 0.08), 0 14px 32px -6px rgba(0, 0, 0, 0.55));
+  --glow-accent: light-dark(0 6px 18px -4px rgba(37, 99, 235, 0.28), 0 6px 20px -4px rgba(14, 165, 233, 0.32));
 
   --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 7px;
+  --radius-md: 11px;
+  --radius-lg: 16px;
 }

@@ -14,6 +14,7 @@ import {
   Square,
 } from 'lucide-react';
 import type { Challenge, LangMode, RoadmapModule, TrackId } from '../types';
+import { ForensicRadarDecor } from './BrandLogo';
 import { SafeMarkdown } from './SafeMarkdown';
 
 interface RoadmapViewProps {
@@ -43,27 +44,33 @@ function TrackIcon({ track }: { track: TrackId }) {
 }
 
 function ProgressRing({ percent }: { percent: number }) {
-  const r = 28;
+  const r = 29;
   const circ = 2 * Math.PI * r;
   const offset = circ - (Math.min(100, Math.max(0, percent)) / 100) * circ;
   return (
-    <svg width="72" height="72" viewBox="0 0 72 72" aria-label={`Hoàn thành ${percent}%`}>
-      <circle cx="36" cy="36" r={r} fill="none" stroke="var(--bg-subtle)" strokeWidth="6" />
+    <svg width="76" height="76" viewBox="0 0 76 76" aria-label={`Hoàn thành ${percent}%`}>
+      <defs>
+        <linearGradient id="tl-ring-grad" x1="0" y1="0" x2="76" y2="76" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#2563EB" />
+          <stop offset="100%" stopColor="#10B981" />
+        </linearGradient>
+      </defs>
+      <circle cx="38" cy="38" r={r} fill="none" stroke="var(--bg-subtle)" strokeWidth="6" />
       <circle
-        cx="36"
-        cy="36"
+        cx="38"
+        cy="38"
         r={r}
         fill="none"
-        stroke="var(--solved)"
+        stroke="url(#tl-ring-grad)"
         strokeWidth="6"
         strokeLinecap="round"
         strokeDasharray={circ}
         strokeDashoffset={offset}
-        transform="rotate(-90 36 36)"
+        transform="rotate(-90 38 38)"
       />
       <text
-        x="36"
-        y="40"
+        x="38"
+        y="43"
         textAnchor="middle"
         fontSize="14"
         fontWeight="700"
@@ -135,6 +142,7 @@ export function RoadmapView({
     <section aria-labelledby="roadmap-heading">
       {/* Clean Blueprint Hero Banner */}
       <div className="hero-banner">
+        <ForensicRadarDecor />
         <div className="hero-copy">
           <h2 id="roadmap-heading">Lộ trình Điều tra Số (CTF Forensics)</h2>
           <p>

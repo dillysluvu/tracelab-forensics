@@ -50,22 +50,35 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 /* =========================================================
-   App Layout: Fixed Left Sidebar + Calm Main Column
+   App Layout: Fixed Left Sidebar + Workspace
    ========================================================= */
 .app-layout {
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 256px minmax(0, 1fr);
 }
 
 .sidebar {
   position: sticky;
   top: 0;
   height: 100dvh;
-  background: var(--bg-surface);
+  background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
-  padding: 1.1rem 0.85rem;
+  padding: 1.15rem 0.9rem;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -76,53 +89,40 @@ textarea {
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.15rem 0.35rem 0.85rem;
+  gap: 0.72rem;
+  padding: 0.2rem 0.3rem 0.95rem;
   border-bottom: 1px solid var(--border-subtle);
-}
-
-.brand-mark {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #0f172a));
-  color: #ffffff;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 0.92rem;
-  letter-spacing: -0.02em;
-  flex-shrink: 0;
-  box-shadow: var(--shadow-sm);
 }
 
 .brand-title {
   margin: 0;
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 .brand-sub {
-  margin: 0;
-  font-size: 0.76rem;
+  margin: 0.1rem 0 0;
+  font-size: 0.75rem;
   color: var(--ink-muted);
+  font-weight: 500;
 }
 
 .sidebar-nav {
   display: grid;
-  gap: 0.28rem;
-  margin-top: 0.85rem;
+  gap: 0.3rem;
+  margin-top: 0.9rem;
 }
 
 .nav-item {
+  position: relative;
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.65rem;
-  padding: 0.56rem 0.72rem;
+  padding: 0.58rem 0.76rem;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
@@ -137,7 +137,7 @@ textarea {
 .nav-item-main {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.62rem;
 }
 
 .nav-item:hover {
@@ -152,17 +152,28 @@ textarea {
   font-weight: 600;
 }
 
+.nav-item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: -0.9rem;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-grad);
+}
+
 .nav-pill {
   font-family: var(--font-mono);
-  font-size: 0.74rem;
-  padding: 0.08rem 0.44rem;
+  font-size: 0.73rem;
+  padding: 0.08rem 0.45rem;
   border-radius: 999px;
   background: var(--bg-subtle);
   color: var(--ink-muted);
 }
 
 .nav-item[aria-current='page'] .nav-pill {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--accent);
 }
 
@@ -175,10 +186,11 @@ textarea {
 
 .sidebar-progress-card {
   background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 0.7rem 0.8rem;
+  padding: 0.75rem 0.85rem;
   display: grid;
-  gap: 0.45rem;
+  gap: 0.48rem;
 }
 
 .sync-status {
@@ -211,16 +223,16 @@ textarea {
 .workspace-col {
   min-width: 0;
   display: grid;
-  grid-template-rows: 56px 1fr;
+  grid-template-rows: 58px 1fr;
 }
 
 .topbar-minimal {
   position: sticky;
   top: 0;
   z-index: 15;
-  height: 56px;
-  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
-  backdrop-filter: blur(8px);
+  height: 58px;
+  background: color-mix(in srgb, var(--bg-surface) 84%, transparent);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border-subtle);
   padding: 0 1.5rem;
   display: flex;
@@ -242,7 +254,7 @@ textarea {
 
 .topbar-section-title {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -259,24 +271,24 @@ textarea {
   width: 100%;
   max-width: 1180px;
   margin: 0 auto;
-  padding: 1.5rem 1.5rem 2.5rem;
+  padding: 1.5rem 1.5rem 2.75rem;
 }
 
 /* =========================================================
-   Hero Banner & Blueprint Decor
+   Art-Directed Hero Banner & Radar Decor
    ========================================================= */
 .hero-banner {
   position: relative;
   overflow: hidden;
   background-color: var(--bg-surface);
   background-image:
-    radial-gradient(color-mix(in srgb, var(--accent) 16%, transparent) 1px, transparent 1px),
-    linear-gradient(125deg, color-mix(in srgb, var(--accent) 7%, transparent) 0%, transparent 55%);
-  background-size: 20px 20px, 100% 100%;
+    radial-gradient(circle at 92% 18%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 45%),
+    radial-gradient(color-mix(in srgb, var(--accent) 14%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 1.6rem 1.8rem;
-  box-shadow: var(--shadow-md);
+  padding: 1.75rem 1.9rem;
+  box-shadow: var(--surface-highlight), var(--shadow-md);
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) auto;
   gap: 1.5rem;
@@ -284,39 +296,59 @@ textarea {
   margin-bottom: 1.35rem;
 }
 
+.hero-decor-svg {
+  position: absolute;
+  right: -20px;
+  top: -12px;
+  width: 340px;
+  height: 230px;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 1;
+}
+
 .hero-copy h2 {
   margin: 0 0 0.45rem;
-  font-size: 1.55rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-size: 1.62rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
 .hero-copy p {
-  margin: 0 0 1.05rem;
+  margin: 0 0 1.15rem;
   color: var(--ink-muted);
   max-width: 56ch;
 }
 
 .hero-stats-box {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 1.25rem;
-  background: color-mix(in srgb, var(--bg-canvas) 75%, var(--bg-surface));
+  background: color-mix(in srgb, var(--bg-canvas) 82%, var(--bg-surface));
+  backdrop-filter: blur(8px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 0.9rem 1.15rem;
+  padding: 0.95rem 1.2rem;
+  box-shadow: var(--surface-highlight), var(--shadow-sm);
 }
 
 .hero-stat-list {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.4rem;
   font-size: 0.84rem;
 }
 
 .hero-stat-row {
   display: flex;
   justify-content: space-between;
-  gap: 1.1rem;
+  gap: 1.2rem;
   color: var(--ink-muted);
 }
 
@@ -331,8 +363,8 @@ textarea {
 .stage-stepper {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.6rem;
-  margin-bottom: 1rem;
+  gap: 0.65rem;
+  margin-bottom: 1.05rem;
 }
 
 .stage-step-btn {
@@ -340,12 +372,12 @@ textarea {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 0.72rem 0.82rem;
+  padding: 0.78rem 0.88rem;
   cursor: pointer;
   display: grid;
-  gap: 0.45rem;
-  box-shadow: var(--shadow-sm);
-  transition: border-color 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
+  gap: 0.48rem;
+  box-shadow: var(--surface-highlight), var(--shadow-sm);
+  transition: border-color 0.14s ease, transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .stage-step-btn:hover {
@@ -355,8 +387,8 @@ textarea {
 
 .stage-step-btn[aria-selected='true'] {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent-soft) 55%, var(--bg-surface));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 58%, var(--bg-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), var(--shadow-sm);
 }
 
 .stage-step-top {
@@ -367,19 +399,19 @@ textarea {
 }
 
 .track-icon-box {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
-.track-icon-box[data-track='triage'] { background: color-mix(in srgb, var(--track-triage) 14%, transparent); color: var(--track-triage); }
-.track-icon-box[data-track='file-stego'] { background: color-mix(in srgb, var(--track-stego) 14%, transparent); color: var(--track-stego); }
-.track-icon-box[data-track='network'] { background: color-mix(in srgb, var(--track-network) 14%, transparent); color: var(--track-network); }
-.track-icon-box[data-track='disk'] { background: color-mix(in srgb, var(--track-disk) 14%, transparent); color: var(--track-disk); }
-.track-icon-box[data-track='memory-logs'] { background: color-mix(in srgb, var(--track-memory) 14%, transparent); color: var(--track-memory); }
+.track-icon-box[data-track='triage'] { background: color-mix(in srgb, var(--track-triage) 15%, transparent); color: var(--track-triage); }
+.track-icon-box[data-track='file-stego'] { background: color-mix(in srgb, var(--track-stego) 15%, transparent); color: var(--track-stego); }
+.track-icon-box[data-track='network'] { background: color-mix(in srgb, var(--track-network) 15%, transparent); color: var(--track-network); }
+.track-icon-box[data-track='disk'] { background: color-mix(in srgb, var(--track-disk) 15%, transparent); color: var(--track-disk); }
+.track-icon-box[data-track='memory-logs'] { background: color-mix(in srgb, var(--track-memory) 15%, transparent); color: var(--track-memory); }
 
 .stage-workspace {
   display: grid;
@@ -395,8 +427,8 @@ textarea {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 1.1rem 1.25rem;
-  box-shadow: var(--shadow-sm);
+  padding: 1.15rem 1.3rem;
+  box-shadow: var(--surface-highlight), var(--shadow-sm);
 }
 
 .section-head {
@@ -405,13 +437,14 @@ textarea {
   align-items: flex-end;
   justify-content: space-between;
   gap: 0.75rem;
-  margin-bottom: 1rem;
+  margin-bottom: 1.05rem;
 }
 
 .section-head h2 {
   margin: 0 0 0.2rem;
-  font-size: 1.35rem;
+  font-size: 1.38rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .section-head p {
@@ -425,7 +458,7 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 0.42rem;
-  padding: 0.48rem 0.9rem;
+  padding: 0.5rem 0.92rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
@@ -433,7 +466,7 @@ textarea {
   font-weight: 500;
   font-size: 0.88rem;
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
 }
 
 .btn:hover:not(:disabled) {
@@ -446,14 +479,16 @@ textarea {
 }
 
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--brand-grad);
+  border-color: transparent;
   color: #ffffff;
+  font-weight: 600;
+  box-shadow: var(--glow-accent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
 }
 
 .btn-solved {
@@ -463,7 +498,7 @@ textarea {
 }
 
 .btn-sm {
-  padding: 0.32rem 0.65rem;
+  padding: 0.34rem 0.68rem;
   font-size: 0.82rem;
 }
 
@@ -471,11 +506,20 @@ textarea {
 .select,
 .textarea {
   width: 100%;
-  padding: 0.5rem 0.72rem;
+  padding: 0.52rem 0.76rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--ink-primary);
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .textarea {
@@ -488,7 +532,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  padding: 0.15rem 0.48rem;
+  padding: 0.16rem 0.5rem;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   font-weight: 600;
@@ -513,8 +557,8 @@ textarea {
 .seg-btn {
   border: none;
   background: transparent;
-  padding: 0.28rem 0.6rem;
-  border-radius: 4px;
+  padding: 0.28rem 0.62rem;
+  border-radius: 5px;
   font-size: 0.82rem;
   font-weight: 500;
   color: var(--ink-muted);
@@ -540,7 +584,7 @@ textarea {
 
 .labs-layout {
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: 345px minmax(0, 1fr);
   gap: 1rem;
   align-items: start;
 }
@@ -550,13 +594,13 @@ textarea {
   gap: 0.45rem;
   max-height: calc(100dvh - 210px);
   overflow-y: auto;
-  padding-right: 0.2rem;
+  padding-right: 0.25rem;
 }
 
 .challenge-row {
   text-align: left;
   width: 100%;
-  padding: 0.72rem 0.85rem;
+  padding: 0.74rem 0.88rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background: var(--bg-surface);
@@ -581,7 +625,7 @@ textarea {
   font-size: 0.92rem;
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
   min-width: 0;
 }
 
@@ -623,7 +667,7 @@ textarea {
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
-  padding: 0.55rem 0.85rem;
+  padding: 0.55rem 0.9rem;
   font-size: 0.88rem;
   font-weight: 500;
   color: var(--ink-muted);
@@ -642,7 +686,16 @@ textarea {
 
 .dossier-prose {
   max-width: 64ch;
-  line-height: 1.7;
+  line-height: 1.72;
+}
+
+.flag-submit-box {
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--bg-surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border-subtle));
+  border-radius: var(--radius-md);
+  padding: 0.95rem 1.05rem;
+  display: grid;
+  gap: 0.55rem;
 }
 
 .line-clamp-2 {
@@ -650,6 +703,113 @@ textarea {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* =========================================================
+   Terminal Chrome Code Blocks & Hex Console
+   ========================================================= */
+.md-wrap {
+  display: grid;
+  gap: 0.58rem;
+  max-width: 64ch;
+  line-height: 1.72;
+}
+
+.md-wrap h3,
+.md-wrap h4 {
+  margin: 0.5rem 0 0.15rem;
+  font-size: 1rem;
+}
+
+.md-wrap p {
+  margin: 0;
+}
+
+.md-wrap ul,
+.md-wrap ol {
+  margin: 0;
+  padding-left: 1.35rem;
+}
+
+.md-code-block,
+.hex-console {
+  background: var(--bg-code);
+  color: var(--ink-code);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin: 0.25rem 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.code-chrome-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.42rem 0.75rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+
+.chrome-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.chrome-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.md-code-block pre {
+  margin: 0;
+  padding: 0.78rem 0.9rem;
+  font-size: 0.83rem;
+  line-height: 1.52;
+  overflow-x: auto;
+}
+
+.code-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  border-radius: 5px;
+  padding: 0.16rem 0.48rem;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.code-copy-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.md-inline-code {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 0.06rem 0.36rem;
+  font-size: 0.85em;
+}
+
+.hex-dump {
+  background: var(--bg-code);
+  color: var(--ink-code);
+  border-radius: var(--radius-sm);
+  padding: 0.78rem 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
+  margin: 0;
 }
 
 /* =========================================================
@@ -711,7 +871,7 @@ dialog.modal-dialog {
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
   color: var(--ink-primary);
-  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.4);
 }
 
 dialog:modal {
@@ -721,8 +881,8 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(10, 15, 26, 0.62);
-  backdrop-filter: blur(2px);
+  background: rgba(7, 11, 20, 0.68);
+  backdrop-filter: blur(3px);
 }
 
 .modal-header {
@@ -751,69 +911,6 @@ dialog::backdrop {
   display: flex;
   justify-content: flex-end;
   gap: 0.6rem;
-}
-
-/* =========================================================
-   Markdown, Code & Tables
-   ========================================================= */
-.md-wrap {
-  display: grid;
-  gap: 0.55rem;
-  max-width: 64ch;
-  line-height: 1.7;
-}
-
-.md-wrap h3,
-.md-wrap h4 {
-  margin: 0.45rem 0 0.15rem;
-  font-size: 1rem;
-}
-
-.md-wrap p {
-  margin: 0;
-}
-
-.md-wrap ul,
-.md-wrap ol {
-  margin: 0;
-  padding-left: 1.35rem;
-}
-
-.md-code-block {
-  position: relative;
-  background: var(--bg-code);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 0.7rem 0.85rem;
-  overflow-x: auto;
-  margin: 0.25rem 0;
-}
-
-.md-code-block pre {
-  margin: 0;
-  font-size: 0.83rem;
-  line-height: 1.5;
-}
-
-.md-inline-code {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
-  border-radius: 4px;
-  padding: 0.06rem 0.34rem;
-  font-size: 0.85em;
-}
-
-.hex-dump {
-  background: var(--bg-code);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  line-height: 1.48;
-  overflow-x: auto;
-  white-space: pre;
-  margin: 0;
 }
 
 .grid-2 {
@@ -882,9 +979,6 @@ dialog::backdrop {
   display: none;
 }
 
-/* =========================================================
-   Responsive Breakpoints
-   ========================================================= */
 @media (max-width: 980px) {
   .app-layout {
     grid-template-columns: 1fr;
@@ -908,7 +1002,7 @@ dialog::backdrop {
     display: block;
     position: fixed;
     inset: 0;
-    background: rgba(10, 15, 26, 0.55);
+    background: rgba(7, 11, 20, 0.58);
     z-index: 20;
   }
 
@@ -919,6 +1013,10 @@ dialog::backdrop {
   .hero-banner {
     grid-template-columns: 1fr;
     padding: 1.25rem;
+  }
+
+  .hero-decor-svg {
+    display: none;
   }
 
   .stage-stepper {

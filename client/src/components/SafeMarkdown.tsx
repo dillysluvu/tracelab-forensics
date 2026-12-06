@@ -39,9 +39,14 @@ function CodeBlock({ code }: { code: string }) {
 
   return (
     <div className="md-code-block">
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '0.25rem' }}>
-        <button type="button" className="btn btn-sm" onClick={handleCopy} aria-label="Sao chép lệnh">
-          {copied ? <Check size={13} /> : <Copy size={13} />}
+      <div className="code-chrome-bar">
+        <span className="chrome-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <button type="button" className="code-copy-btn" onClick={handleCopy} aria-label="Sao chép lệnh">
+          {copied ? <Check size={12} /> : <Copy size={12} />}
           <span>{copied ? 'Đã chép' : 'Chép'}</span>
         </button>
       </div>

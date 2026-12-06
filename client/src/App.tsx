@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, isServerGeminiEnabled } from './api';
+import { BrandLogo } from './components/BrandLogo';
 import { CrawlerView } from './components/CrawlerView';
 import { LabsView } from './components/LabsView';
 import { LocalImportView } from './components/LocalImportView';
@@ -203,11 +204,11 @@ export function App() {
       <aside className="sidebar" data-open={drawerOpen ? 'true' : undefined} aria-label="Thanh điều hướng chính">
         <div>
           <div className="brand" style={{ justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
-              <div className="brand-mark" aria-hidden="true">0x</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.72rem' }}>
+              <BrandLogo size={38} />
               <div>
                 <h1 className="brand-title">TraceLab</h1>
-                <p className="brand-sub">CTF Forensics Lab</p>
+                <p className="brand-sub">Digital Forensics Academy</p>
               </div>
             </div>
             <button
