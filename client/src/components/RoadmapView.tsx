@@ -1,17 +1,35 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Check, CheckSquare, Copy, Square } from 'lucide-react';
-import type { LangMode, RoadmapModule, TrackId } from '../types';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Check, CheckCircle2, CheckSquare, Copy, Play, Sparkles, Square } from 'lucide-react';
+import type { Challenge, LangMode, RoadmapModule, TrackId } from '../types';
 import { SafeMarkdown } from './SafeMarkdown';
 
 interface RoadmapViewProps {
   modules: RoadmapModule[];
+  challenges: Challenge[];
   langMode: LangMode;
-  onOpenTrackLabs: (track: TrackId) => void;
+  syncStatus: 'idle' | 'syncing' | 'synced';
+  autoFeedCount: number;
+  onOpenTrackLabs: (track: TrackId, challengeId?: string) => void;
 }
 
 const CHECKLIST_STORAGE_KEY = 'tracelab-roadmap-checks';
 
-export function RoadmapView({ modules, langMode, onOpenTrackLabs }: RoadmapViewProps) {
+const SHORT_TRACK: Record<TrackId, string> = {
+  triage: 'Triage & Magic',
+  'file-stego': 'File & Stego',
+  network: 'Network PCAP',
+  disk: 'Disk & Git',
+  'memory-logs': 'Memory & Logs',
+};
+
+export function RoadmapView({
+  modules,
+  challenges,
+  langMode,
+  syncStatus,
+  autoFeedCount,
+  onOpenTrackLabs,
+}: RoadmapViewProps) {
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem(CHECKLIST_STORAGE_KEY) || '{}');
@@ -39,29 +57,132 @@ export function RoadmapView({ modules, langMode, onOpenTrackLabs }: RoadmapViewP
     } catch {}
   };
 
+  const overview = useMemo(() => {
+    const total = challenges.length;
+    const solved = challenges.filter((c) => c.solved).length;
+    const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
+    const nextStarter =
+      challenges.find((c) => !c.solved && c.source_type === 'lab' && c.difficulty === 'easy') ||
+      challenges.find((c) => !c.solved && c.source_type === 'lab') ||
+      challenges[0] ||
+      null;
+    const starters = challenges.filter((c) => c.is_starter && c.source_type === 'lab').slice(0, 4);
+    const iconic = challenges.filter((c) => c.is_iconic).slice(0, 4);
+    return { total, solved, pct, nextStarter, starters, iconic };
+  }, [challenges]);
+
   return (
     <section aria-labelledby="roadmap-heading">
-      <div className="page-header">
-        <div>
-          <h2 id="roadmap-heading">Lộ trình học CTF Forensics (5 Chặng chuẩn)</h2>
-          <p>
-            Đi tuần tự từ kiểm tra nhanh tệp lạ, tách tệp & giấu tin, phân tích PCAP mạng, khôi phục ảnh đĩa cho đến điều tra RAM và nhật ký hệ thống.
-          </p>
+      {/* Command Overview Hero */}
+      <div className="hero-dossier">
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+          <div style={{ display: 'grid', gap: '0.35rem' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', alignItems: 'center' }}>
+              <span className="sync-pill">
+                <span className={`sync-dot ${syncStatus === 'syncing' ? 'sync-dot-busy' : ''}`} />
+                {syncStatus === 'syncing'
+                  ? 'Đang tự động crawl bài mới...'
+                  : `Tự động đồng bộ (${autoFeedCount} bài mới + ${overview.total} tổng kho)`}
+              </span>
+              <span className="badge badge-track">{overview.solved}/{overview.total} hoàn thành ({overview.pct}%)</span>
+            </div>
+            <h2 id="roadmap-heading" style={{ margin: 0, fontSize: '1.5rem' }}>
+              Lộ trình Điều tra Số (CTF Forensics)
+            </h2>
+            <p style={{ margin: 0, color: 'var(--ink-muted)', maxWidth: '72ch' }}>
+              Học theo 5 chặng từ phân tích byte mở đầu, giấu tin Stego, bắt gói tin PCAP đến khôi phục đĩa & bộ nhớ RAM — kết hợp 15 lab có file thật và kho bài kinh điển tự động cập nhật.
+            </p>
+          </div>
+
+          {overview.nextStarter && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => onOpenTrackLabs(overview.nextStarter!.track, overview.nextStarter!.id)}
+            >
+              <Play size={15} />
+              <span>Làm tiếp: {langMode === 'en' ? overview.nextStarter.title_en : overview.nextStarter.title_vi}</span>
+            </button>
+          )}
         </div>
+
+        {/* 5-Track Mini Mastery Strip */}
+        <div className="track-strip">
+          {modules.map((mod) => {
+            const pct = mod.stats.total > 0 ? Math.round((mod.stats.solved / mod.stats.total) * 100) : 0;
+            return (
+              <button
+                key={mod.id}
+                type="button"
+                className="track-chip"
+                data-track={mod.track}
+                onClick={() => onOpenTrackLabs(mod.track)}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>0{mod.order_index}</span>
+                  <span className="mono" style={{ fontSize: '0.75rem', fontWeight: 600 }}>{mod.stats.solved}/{mod.stats.total}</span>
+                </div>
+                <strong style={{ fontSize: '0.88rem' }}>{SHORT_TRACK[mod.track]}</strong>
+                <div style={{ height: 4, background: 'var(--bg-surface)', borderRadius: 999, overflow: 'hidden', marginTop: 2 }}>
+                  <div style={{ width: `${pct}%`, height: '100%', background: 'var(--solved)' }} />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Curated Starter & Famous Classics Quick Strip */}
+        {overview.iconic.length > 0 && (
+          <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.8rem', display: 'grid', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.86rem', fontWeight: 600 }}>
+              <Sparkles size={15} style={{ color: 'var(--evidence)' }} />
+              <span>Bài mở đầu & Tuyển tập kinh điển nổi tiếng (picoCTF / DFIR)</span>
+            </div>
+            <div className="stage-lab-pills">
+              {overview.starters.map((ch) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  className="lab-pill-btn"
+                  data-solved={ch.solved ? 'true' : undefined}
+                  onClick={() => onOpenTrackLabs(ch.track, ch.id)}
+                >
+                  {ch.solved && <CheckCircle2 size={13} />}
+                  <span className="badge badge-easy" style={{ padding: '0 4px', fontSize: '0.7rem' }}>Mở đầu</span>
+                  <span>{langMode === 'en' ? ch.title_en : ch.title_vi}</span>
+                </button>
+              ))}
+              {overview.iconic.map((ch) => (
+                <button
+                  key={ch.id}
+                  type="button"
+                  className="lab-pill-btn"
+                  data-solved={ch.solved ? 'true' : undefined}
+                  onClick={() => onOpenTrackLabs(ch.track, ch.id)}
+                >
+                  <span className="badge badge-iconic" style={{ padding: '0 4px', fontSize: '0.7rem' }}>Kinh điển</span>
+                  <span>{langMode === 'en' ? ch.title_en : ch.title_vi}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
-      <div style={{ display: 'grid', gap: '1rem' }}>
+      {/* 5 Sequential Roadmap Stages */}
+      <div className="roadmap-timeline">
         {modules.map((mod) => {
           const pct = mod.stats.total > 0 ? Math.round((mod.stats.solved / mod.stats.total) * 100) : 0;
           const title = langMode === 'en' ? mod.title_en : langMode === 'vi' ? mod.title_vi : `${mod.title_vi} (${mod.title_en})`;
           const summary = langMode === 'en' ? mod.summary_en : mod.summary_vi;
+          const stageChallenges = challenges.filter((c) => c.track === mod.track);
 
           return (
-            <article key={mod.id} className="panel" style={{ display: 'grid', gap: '0.85rem' }}>
+            <article key={mod.id} className="roadmap-card" data-track={mod.track}>
               <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                    <span className="badge badge-track mono">0{mod.order_index}</span>
+                    <span className="badge badge-track mono">Chặng 0{mod.order_index}</span>
                     <span className="badge">
                       {mod.stats.solved}/{mod.stats.total} bài hoàn thành ({pct}%)
                     </span>
@@ -72,32 +193,30 @@ export function RoadmapView({ modules, langMode, onOpenTrackLabs }: RoadmapViewP
 
                 <button
                   type="button"
-                  className="btn btn-primary"
+                  className="btn btn-primary btn-sm"
                   onClick={() => onOpenTrackLabs(mod.track)}
                 >
-                  <span>Luyện bài tập chặng này</span>
+                  <span>Mở toàn bộ chặng ({stageChallenges.length})</span>
                   <ArrowRight size={15} />
                 </button>
               </div>
 
-              <div
-                aria-label={`Tiến độ ${title}`}
-                style={{
-                  height: 6,
-                  borderRadius: 999,
-                  background: 'var(--bg-subtle)',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    width: `${pct}%`,
-                    height: '100%',
-                    background: 'var(--solved)',
-                    transition: 'width 0.25s ease',
-                  }}
-                />
-              </div>
+              {stageChallenges.length > 0 && (
+                <div className="stage-lab-pills">
+                  {stageChallenges.slice(0, 6).map((ch) => (
+                    <button
+                      key={ch.id}
+                      type="button"
+                      className="lab-pill-btn"
+                      data-solved={ch.solved ? 'true' : undefined}
+                      onClick={() => onOpenTrackLabs(mod.track, ch.id)}
+                    >
+                      {ch.solved && <CheckCircle2 size={13} />}
+                      <span>{langMode === 'en' ? ch.title_en : ch.title_vi}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <details className="forensic-details" open={mod.order_index === 1}>
                 <summary>Lý thuyết trọng tâm & Checklist thực hành</summary>

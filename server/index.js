@@ -2,7 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ARTIFACTS_DIR, db, getSettingsMap, PROJECT_ROOT, seedDatabase, setSetting, sha256 } from './db.js';
-import { CRAWL_PRESETS, crawlCustomUrl, crawlGithubPreset, fetchCtftimeUpcoming } from './crawler.js';
+import { CRAWL_PRESETS, crawlCustomUrl, crawlGithubPreset, fetchCtftimeUpcoming, syncAutoFeedLocal } from './crawler.js';
 import { importLocalChallenge, resolveSafeWorkspacePath, scanWorkspace } from './localImporter.js';
 import { testGeminiKey, translateText } from './translator.js';
 
@@ -31,6 +31,9 @@ function parseChallengeRow(row) {
     files: safeJsonParse(row.files_json, []),
     flag_format: row.flag_format,
     has_flag_check: Boolean(row.flag_hash),
+    is_starter: row.difficulty === 'easy',
+    is_iconic: row.id.startsWith('curated-') || row.id.startsWith('auto-'),
+    auto_crawled: row.id.startsWith('auto-'),
     solved: Boolean(row.solved),
     solved_at: row.solved_at,
     user_notes: row.user_notes,
@@ -56,7 +59,22 @@ app.get('/api/health', (_req, res) => {
       SUM(CASE WHEN source_type = 'local' THEN 1 ELSE 0 END) AS local_items
     FROM challenges
   `).get();
-  res.json({ ok: true, runtime: 'local', counts });
+  res.json({
+    ok: true,
+    runtime: 'local',
+    server_gemini_enabled: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+    counts,
+  });
+});
+
+app.get('/api/auto-feed', async (req, res) => {
+  try {
+    const force = req.query.force === '1';
+    const feed = await syncAutoFeedLocal(force);
+    res.json(feed);
+  } catch (err) {
+    res.json({ ok: false, synced_at: new Date().toISOString(), items: [], ctftime: [], error: err.message });
+  }
 });
 
 app.get('/api/roadmap', (_req, res) => {

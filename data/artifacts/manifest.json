@@ -17,7 +17,7 @@
   "lab-04-polyglot-zip": {
     "filename": "04_polyglot_archive.png",
     "size": 8218,
-    "sha256": "289294236f24345cc6161e8b6fe3d8a7a94f3cb73fa66b64fbe75cc5e15df603"
+    "sha256": "48a635664263e3b91d2222c86ba85efef7bfa6f702694baa04df900d9df3fe4f"
   },
   "lab-05-lsb-png": {
     "filename": "05_lsb_pixels.png",
@@ -47,16 +47,31 @@
   "lab-10-disk-carve": {
     "filename": "10_carved_disk.img",
     "size": 65536,
-    "sha256": "4a8c3d510be66680ff37a2ac78302c8da350e11eec2afb25697f4895575a58b1"
+    "sha256": "0b33811ef124ac36929e20ecd4138747c4eae0bcaf297f4101694695ca29df26"
   },
   "lab-11-git-history": {
     "filename": "11_git_history.tar.gz",
-    "size": 13061,
-    "sha256": "1fd4f15e6410c58beab5937e7cb8d310c9f0f903c71f911321a664882562f901"
+    "size": 13078,
+    "sha256": "ad6bc2a04cee2c3374a1a30cbf08b12ca8b4a21a51ba0578ff00b2964661f7c0"
   },
   "lab-12-breach-xor": {
     "filename": "12_breach_bundle.zip",
     "size": 1104,
-    "sha256": "8536b20fe8cbbe56375f17ba671425585ebfad986b7b99079ea029dd90668454"
+    "sha256": "d4b7be990183c720c3181f95089414f40de7cd5def629df0cfd39bb5bcd3ec9b"
+  },
+  "lab-13-zerowidth": {
+    "filename": "13_zero_width_note.txt",
+    "size": 818,
+    "sha256": "99b812bc864fefbff097a17426b745ff63f5e1f9f5b9599dd9260c45012ff935"
+  },
+  "lab-14-zip-comment": {
+    "filename": "14_zip_comment_clue.zip",
+    "size": 255,
+    "sha256": "6cc7bd5fcada5a54b3ab07d9abc54df676df8de67d8fd6ca8bf76b06ac05af95"
+  },
+  "lab-15-icmp-exfil": {
+    "filename": "15_icmp_ping_exfil.pcap",
+    "size": 983,
+    "sha256": "206ab72fdf77103ba35c3069c12401f7d56fdfa10bddc9e13c381aba2d926911"
   }
 }

@@ -7,14 +7,14 @@ import {
   Settings,
   Wrench,
 } from 'lucide-react';
-import { api } from './api';
+import { api, isServerGeminiEnabled } from './api';
 import { CrawlerView } from './components/CrawlerView';
 import { LabsView } from './components/LabsView';
 import { LocalImportView } from './components/LocalImportView';
 import { RoadmapView } from './components/RoadmapView';
 import { SettingsDialog, type ThemeChoice } from './components/SettingsDialog';
 import { ToolboxView } from './components/ToolboxView';
-import type { Challenge, LangMode, RoadmapModule, RuntimeMode, SettingsData, TrackId } from './types';
+import type { Challenge, CtftimeEvent, LangMode, RoadmapModule, RuntimeMode, SettingsData, TrackId } from './types';
 
 type TabId = 'roadmap' | 'labs' | 'crawler' | 'local' | 'toolbox';
 
@@ -43,15 +43,56 @@ export function App() {
   const [settings, setSettings] = useState<SettingsData | null>(null);
   const [langMode, setLangMode] = useState<LangMode>('vi');
   const [trackFilter, setTrackFilter] = useState<'all' | TrackId>('all');
+  const [selectedLabId, setSelectedLabId] = useState<string>('');
   const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>('vercel-cloud');
+  const [serverGeminiEnabled, setServerGeminiEnabled] = useState(false);
+
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced'>('idle');
+  const [lastSyncedAt, setLastSyncedAt] = useState('');
+  const [autoFeedItems, setAutoFeedItems] = useState<Challenge[]>([]);
+  const [ctftimeEvents, setCtftimeEvents] = useState<CtftimeEvent[]>([]);
+
   const [theme, setTheme] = useState<ThemeChoice>(readStoredTheme);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadError, setLoadError] = useState('');
+
+  const mergeChallenges = useCallback((incoming: Challenge[]) => {
+    if (incoming.length === 0) return;
+    setChallenges((prev) => {
+      const byId = new Map(prev.map((c) => [c.id, c]));
+      for (const item of incoming) {
+        const existing = byId.get(item.id);
+        byId.set(item.id, existing ? { ...item, solved: existing.solved || item.solved, user_notes: existing.user_notes || item.user_notes } : item);
+      }
+      return Array.from(byId.values());
+    });
+  }, []);
+
+  const runAutoSync = useCallback(async (force = false) => {
+    setSyncStatus('syncing');
+    try {
+      const feed = await api.autoFeed(force);
+      if (Array.isArray(feed.items) && feed.items.length > 0) {
+        setAutoFeedItems(feed.items);
+        mergeChallenges(feed.items);
+        api.roadmap().then(setModules).catch(() => {});
+      }
+      if (Array.isArray(feed.ctftime)) {
+        setCtftimeEvents(feed.ctftime);
+      }
+      if (feed.synced_at) setLastSyncedAt(feed.synced_at);
+    } catch {
+      // Keep baseline catalog usable if offline
+    } finally {
+      setSyncStatus('synced');
+    }
+  }, [mergeChallenges]);
 
   const loadAll = useCallback(async () => {
     try {
       const mode = await api.runtimeMode();
       setRuntimeMode(mode);
+      setServerGeminiEnabled(isServerGeminiEnabled());
       const [mods, chals, sett] = await Promise.all([
         api.roadmap(),
         api.challenges(),
@@ -62,10 +103,12 @@ export function App() {
       setSettings(sett);
       setLangMode(sett.default_lang || 'vi');
       setLoadError('');
+      // Automatically crawl live Forensics feed & CTFtime in background (zero click)
+      void runAutoSync(false);
     } catch (err) {
       setLoadError((err as Error).message);
     }
-  }, []);
+  }, [runAutoSync]);
 
   useEffect(() => {
     loadAll();
@@ -120,6 +163,12 @@ export function App() {
     api.roadmap().then(setModules).catch(() => {});
   };
 
+  const openChallengeInLabs = (track: 'all' | TrackId, challengeId?: string) => {
+    setTrackFilter(track);
+    if (challengeId) setSelectedLabId(challengeId);
+    setActiveTab('labs');
+  };
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -148,7 +197,8 @@ export function App() {
             onClick={() => setActiveTab('labs')}
           >
             <Layers size={16} />
-            <span>Phòng Lab & Kho bài</span>
+            <span>Phòng Lab</span>
+            <span className="nav-count">{challenges.length}</span>
           </button>
           <button
             type="button"
@@ -157,7 +207,7 @@ export function App() {
             onClick={() => setActiveTab('crawler')}
           >
             <Globe size={16} />
-            <span>Crawl & Dịch EN→VI</span>
+            <span>Kho Tự động & Dịch</span>
           </button>
           <button
             type="button"
@@ -166,7 +216,7 @@ export function App() {
             onClick={() => setActiveTab('local')}
           >
             <FolderInput size={16} />
-            <span>Nhập từ máy</span>
+            <span>Tệp của bạn</span>
           </button>
           <button
             type="button"
@@ -233,11 +283,11 @@ export function App() {
         {activeTab === 'roadmap' && (
           <RoadmapView
             modules={modules}
+            challenges={challenges}
             langMode={langMode}
-            onOpenTrackLabs={(track) => {
-              setTrackFilter(track);
-              setActiveTab('labs');
-            }}
+            syncStatus={syncStatus}
+            autoFeedCount={autoFeedItems.length}
+            onOpenTrackLabs={openChallengeInLabs}
           />
         )}
 
@@ -246,6 +296,7 @@ export function App() {
             challenges={challenges}
             langMode={langMode}
             trackFilter={trackFilter}
+            initialSelectedId={selectedLabId}
             onTrackFilterChange={setTrackFilter}
             onChallengeUpdated={handleChallengeUpdated}
             onChallengeDeleted={handleChallengeDeleted}
@@ -254,16 +305,23 @@ export function App() {
 
         {activeTab === 'crawler' && (
           <CrawlerView
+            autoFeedItems={autoFeedItems}
+            ctftimeEvents={ctftimeEvents}
+            syncStatus={syncStatus}
+            lastSyncedAt={lastSyncedAt}
+            onSyncNow={() => runAutoSync(true)}
             onAddedChallenge={handleChallengeAdded}
-            onRefreshChallenges={loadAll}
-            onOpenInLabs={() => setActiveTab('labs')}
+            onOpenChallenge={(c) => openChallengeInLabs(c.track, c.id)}
           />
         )}
 
         {activeTab === 'local' && (
           <LocalImportView
             runtimeMode={runtimeMode}
-            onImported={handleChallengeAdded}
+            onImported={(c) => {
+              handleChallengeAdded(c);
+              setSelectedLabId(c.id);
+            }}
             onOpenLabs={() => setActiveTab('labs')}
           />
         )}
@@ -275,6 +333,7 @@ export function App() {
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         runtimeMode={runtimeMode}
+        serverGeminiEnabled={serverGeminiEnabled}
         challenges={challenges}
         theme={theme}
         onThemeChange={handleThemeChange}

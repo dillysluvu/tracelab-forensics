@@ -63,10 +63,22 @@ export interface Challenge {
   files: ChallengeFile[];
   flag_format: string;
   has_flag_check: boolean;
+  is_starter?: boolean;
+  is_iconic?: boolean;
+  auto_crawled?: boolean;
   solved: boolean;
   solved_at: string | null;
   user_notes: string;
   created_at: string;
+}
+
+export interface AutoFeedResponse {
+  ok: boolean;
+  synced_at: string;
+  provider?: string;
+  items: Challenge[];
+  ctftime: CtftimeEvent[];
+  errors?: string[];
 }
 
 export interface SettingsData {

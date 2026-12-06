@@ -1,0 +1,3 @@
+TraceLab Notice #13 — Unicode Forensic Inspection
+Nothing suspicious here​‌​‌​‌​​​‌​‌​​‌​​‌​​​​​‌​‌​​​​‌‌​‌​​​‌​‌​‌‌‌‌​‌‌​‌‌‌‌​‌​​​‌‌​​‌‌​‌‌‌​​‌​​​‌‌​​​​​‌​‌‌‌‌‌​‌‌‌​‌‌‌​​‌‌​​​‌​‌‌​​‌​​​‌‌‌​‌​​​‌‌​‌​​​​‌​‌‌‌‌‌​‌‌‌​‌​‌​‌‌​‌‌‌​​​‌‌​​​‌​‌‌​​​‌‌​​‌‌​​​​​‌‌​​‌​​​​‌‌​​‌‌​‌‌‌‌‌​‌ — just an ordinary reminder to check byte length!
+Tip: Compare `wc -c` vs visible character count, or inspect with `xxd` / Python `repr()`.

@@ -3,6 +3,7 @@ import {
   classifyTrack,
   crawlPresetCore,
   crawlUrlCore,
+  fetchAutoFeedCore,
   fetchCtftimeCore,
 } from '../shared/crawlCore.js';
 import { db, getSettingsMap } from './db.js';
@@ -73,4 +74,22 @@ export async function crawlGithubPreset(presetId) {
 
 export async function fetchCtftimeUpcoming() {
   return fetchCtftimeCore();
+}
+
+let cachedLocalFeed = null;
+let cachedLocalFeedAt = 0;
+
+export async function syncAutoFeedLocal(force = false) {
+  const SIX_HOURS = 6 * 60 * 60 * 1000;
+  if (!force && cachedLocalFeed && Date.now() - cachedLocalFeedAt < SIX_HOURS) {
+    return cachedLocalFeed;
+  }
+  const result = await fetchAutoFeedCore(getTranslateOpts(), 6);
+  const savedItems = result.items.map((item) => {
+    const row = persistCrawledChallenge(item);
+    return { ...item, ...row, hints: [], files: [], has_flag_check: false, solved: Boolean(row.solved), auto_crawled: true };
+  });
+  cachedLocalFeed = { ...result, items: savedItems };
+  cachedLocalFeedAt = Date.now();
+  return cachedLocalFeed;
 }

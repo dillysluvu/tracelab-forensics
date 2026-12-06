@@ -8,28 +8,35 @@
     color-scheme: light;
   }
 
-  --bg-canvas: light-dark(#f3f5f8, #0d1117);
-  --bg-surface: light-dark(#ffffff, #151b24);
-  --bg-subtle: light-dark(#e8edf3, #1d2532);
-  --bg-code: light-dark(#f0f4f9, #0b0f16);
+  --bg-canvas: light-dark(#f2f5f9, #0b1017);
+  --bg-surface: light-dark(#ffffff, #131a24);
+  --bg-subtle: light-dark(#e7edf5, #1b2432);
+  --bg-code: light-dark(#eff4fa, #090d13);
 
-  --ink-primary: light-dark(#141d29, #e6edf6);
-  --ink-muted: light-dark(#4d5e74, #8d9cb0);
-  --border-subtle: light-dark(#d4dde8, #273244);
-  --border-strong: light-dark(#b4c2d4, #38465d);
+  --ink-primary: light-dark(#111926, #e8eef7);
+  --ink-muted: light-dark(#4b5d73, #8f9fb5);
+  --border-subtle: light-dark(#d4dde9, #253143);
+  --border-strong: light-dark(#b0bfd3, #37475e);
 
-  --accent: light-dark(#1d5fa8, #4ea1f3);
-  --accent-hover: light-dark(#164a85, #72b6f7);
-  --accent-soft: light-dark(#e4effb, #162942);
+  --accent: light-dark(#1a5ca6, #53a6f8);
+  --accent-hover: light-dark(#134782, #76bafb);
+  --accent-soft: light-dark(#e3effc, #152841);
 
   --evidence: light-dark(#b45309, #f59e0b);
-  --evidence-soft: light-dark(#fef3c7, #2c200b);
+  --evidence-soft: light-dark(#fef3c7, #2b1f09);
 
   --solved: light-dark(#0f766e, #2dd4bf);
-  --solved-soft: light-dark(#ccfbf1, #0d2b28);
+  --solved-soft: light-dark(#ccfbf1, #0c2b28);
 
   --danger: light-dark(#b91c1c, #f87171);
   --danger-soft: light-dark(#fee2e2, #321518);
+
+  /* Track identity accents */
+  --track-triage: light-dark(#1a5ca6, #53a6f8);
+  --track-stego: light-dark(#7c3aed, #a78bfa);
+  --track-network: light-dark(#0284c7, #38bdf8);
+  --track-disk: light-dark(#b45309, #fbbf24);
+  --track-memory: light-dark(#be123c, #fb7185);
 
   --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;

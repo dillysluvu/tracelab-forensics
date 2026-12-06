@@ -10,3 +10,5 @@ data/tracelab.db-shm
 .env.*
 !.env.example
 *.log
+.vercel
+.env*

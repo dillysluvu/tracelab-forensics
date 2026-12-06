@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import net from 'node:net';
-import { CRAWL_PRESETS, sha256 } from './catalog.js';
+import { AUTO_FEED_SOURCES, CRAWL_PRESETS, sha256 } from './catalog.js';
 import { translateCore } from './translateCore.js';
 
 export function classifyTrack(text) {
@@ -284,4 +284,59 @@ export async function fetchCtftimeCore() {
       });
     });
   return events;
+}
+
+export async function fetchAutoFeedCore(translateOpts = {}, limit = 6) {
+  const selected = AUTO_FEED_SOURCES.slice(0, limit);
+  const fetchJobs = selected.map(async (src) => {
+    const rawUrl = `https://raw.githubusercontent.com/${src.repo}/${src.branch}/${src.path}`;
+    const blobUrl = `https://github.com/${src.repo}/blob/${src.branch}/${src.path}`;
+    const res = await fetch(rawUrl, {
+      headers: { 'User-Agent': 'TraceLab-AutoFeed/1.0' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) throw new Error(`${src.path}: HTTP ${res.status}`);
+    const md = await res.text();
+    const fallbackTitle = src.path.split('/').pop().replace('.md', '').replace(/_/g, ' ');
+    const parsed = extractMarkdownSummary(md, fallbackTitle);
+    const built = await buildTranslatedChallenge(
+      {
+        sourceName: src.sourceName,
+        sourceUrl: blobUrl,
+        titleEn: parsed.title,
+        descriptionEn: parsed.description,
+        writeupEn: parsed.writeup,
+        flagFormat: parsed.flagFormat,
+      },
+      translateOpts
+    );
+    return {
+      ...built,
+      id: `auto-${sha256(blobUrl).slice(0, 12)}`,
+      auto_crawled: true,
+      is_starter: built.difficulty === 'easy',
+      is_iconic: true,
+    };
+  });
+
+  const [settledItems, ctftimeRes] = await Promise.all([
+    Promise.allSettled(fetchJobs),
+    fetchCtftimeCore().catch(() => []),
+  ]);
+
+  const items = [];
+  const errors = [];
+  for (const r of settledItems) {
+    if (r.status === 'fulfilled') items.push(r.value);
+    else errors.push(r.reason?.message || 'Fetch error');
+  }
+
+  return {
+    ok: items.length > 0 || ctftimeRes.length > 0,
+    synced_at: new Date().toISOString(),
+    provider: translateOpts.apiKey ? 'gemini' : translateOpts.provider || 'free',
+    items,
+    ctftime: ctftimeRes,
+    errors,
+  };
 }

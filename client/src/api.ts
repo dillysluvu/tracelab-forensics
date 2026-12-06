@@ -10,6 +10,7 @@ import {
   upsertCloudChallenge,
 } from './cloudStore';
 import type {
+  AutoFeedResponse,
   Challenge,
   CrawlPreset,
   CtftimeEvent,
@@ -21,6 +22,7 @@ import type {
 } from './types';
 
 let detectedRuntime: RuntimeMode | null = null;
+let serverGeminiEnabled = false;
 let cachedCatalog: {
   roadmap: RoadmapModule[];
   challenges: Challenge[];
@@ -42,12 +44,17 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export async function ensureRuntimeMode(): Promise<RuntimeMode> {
   if (detectedRuntime) return detectedRuntime;
   try {
-    const h = await request<{ ok: boolean; runtime?: RuntimeMode }>('/api/health');
+    const h = await request<{ ok: boolean; runtime?: RuntimeMode; server_gemini_enabled?: boolean }>('/api/health');
     detectedRuntime = h.runtime === 'local' ? 'local' : 'vercel-cloud';
+    serverGeminiEnabled = Boolean(h.server_gemini_enabled);
   } catch {
     detectedRuntime = 'vercel-cloud';
   }
   return detectedRuntime;
+}
+
+export function isServerGeminiEnabled(): boolean {
+  return serverGeminiEnabled;
 }
 
 async function fetchCloudCatalog() {
@@ -242,6 +249,20 @@ export const api = {
     return request<{ ok: boolean; events: CtftimeEvent[]; error?: string }>(
       mode === 'local' ? '/api/crawler/ctftime' : '/api/ctftime'
     );
+  },
+
+  autoFeed: async (force = false): Promise<AutoFeedResponse> => {
+    const mode = await ensureRuntimeMode();
+    const res = await request<AutoFeedResponse>(
+      mode === 'local' ? `/api/auto-feed${force ? '?force=1' : ''}` : '/api/auto-feed'
+    );
+    if (mode === 'vercel-cloud' && Array.isArray(res.items) && res.items.length > 0) {
+      return {
+        ...res,
+        items: res.items.map(upsertCloudChallenge),
+      };
+    }
+    return res;
   },
 
   translateText: async (text: string, from: 'en' | 'vi', to: 'en' | 'vi') => {

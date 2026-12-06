@@ -10,6 +10,7 @@ interface SettingsDialogProps {
   open: boolean;
   onClose: () => void;
   runtimeMode: RuntimeMode;
+  serverGeminiEnabled: boolean;
   challenges: Challenge[];
   theme: ThemeChoice;
   onThemeChange: (t: ThemeChoice) => void;
@@ -23,6 +24,7 @@ export function SettingsDialog({
   open,
   onClose,
   runtimeMode,
+  serverGeminiEnabled,
   challenges,
   theme,
   onThemeChange,
@@ -195,6 +197,11 @@ export function SettingsDialog({
         </div>
 
         <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.9rem' }}>
+          {serverGeminiEnabled && (
+            <div className="alert alert-ok" style={{ marginBottom: '0.75rem' }}>
+              Gemini AI từ Server đang được bật sẵn cho mọi bài tự động crawl & dịch thuật.
+            </div>
+          )}
           <label htmlFor="provider-select" style={{ display: 'block', fontWeight: 600, marginBottom: '0.4rem' }}>
             Bộ máy dịch Anh ↔ Việt (tự động giữ nguyên khối code/lệnh)
           </label>

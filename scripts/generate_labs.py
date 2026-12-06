@@ -467,6 +467,55 @@ def gen_12_breach_bundle(out_dir: Path) -> Path:
     return p
 
 
+def gen_13_zero_width(out_dir: Path) -> Path:
+    flag = b"TRACE{z3r0_w1dth_un1c0d3}"
+    encoded = "".join(
+        "\u200c" if ((byte >> bit) & 1) else "\u200b"
+        for byte in flag
+        for bit in range(7, -1, -1)
+    )
+    content = (
+        "TraceLab Notice #13 — Unicode Forensic Inspection\n"
+        f"Nothing suspicious here{encoded} — just an ordinary reminder to check byte length!\n"
+        "Tip: Compare `wc -c` vs visible character count, or inspect with `xxd` / Python `repr()`.\n"
+    )
+    p = out_dir / "13_zero_width_note.txt"
+    p.write_text(content, encoding="utf-8")
+    return p
+
+
+def gen_14_zip_comment(out_dir: Path) -> Path:
+    flag = b"TRACE{z1p_c0mm3nt_tr1ck}"
+    b32 = base64.b32encode(flag).decode("ascii")
+    p = out_dir / "14_zip_comment_clue.zip"
+    with zipfile.ZipFile(p, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("readme.txt", "There is no secret inside readme.txt. Inspect the archive metadata itself!\n")
+        zf.comment = f"ARCHIVE_NOTE: base32_payload={b32}".encode("utf-8")
+    return p
+
+
+def gen_15_icmp_exfil(out_dir: Path) -> Path:
+    mac_src = bytes.fromhex("0242ac110031")
+    mac_dst = bytes.fromhex("0242ac110032")
+    ip_src = bytes([192, 168, 10, 44])
+    ip_dst = bytes([10, 0, 0, 1])
+
+    flag = b"TRACE{1cmp_p1ng_c0v3rt_ch4nn3l}"
+    chunks = [flag[i : i + 2] for i in range(0, len(flag), 2)]
+
+    pkts: list[tuple[int, int, bytes]] = []
+    for seq, chunk in enumerate(chunks, start=1):
+        # ICMP Echo Request (type=8, code=0), id=0x1337, seq=seq, payload=chunk
+        icmp_no_csum = struct.pack("!BBHHH", 8, 0, 0, 0x1337, seq) + chunk
+        csum = ip_checksum(icmp_no_csum)
+        icmp = struct.pack("!BBHHH", 8, 0, csum, 0x1337, seq) + chunk
+        pkts.append((1700000400, seq * 10000, eth_ipv4_packet(mac_src, mac_dst, ip_src, ip_dst, 1, icmp, 200 + seq)))
+
+    p = out_dir / "15_icmp_ping_exfil.pcap"
+    write_pcap(p, pkts)
+    return p
+
+
 def main() -> None:
     if ARTIFACTS_DIR.exists():
         shutil.rmtree(ARTIFACTS_DIR)
@@ -485,6 +534,9 @@ def main() -> None:
         ("lab-10-disk-carve", gen_10_carved_disk),
         ("lab-11-git-history", gen_11_git_history),
         ("lab-12-breach-xor", gen_12_breach_bundle),
+        ("lab-13-zerowidth", gen_13_zero_width),
+        ("lab-14-zip-comment", gen_14_zip_comment),
+        ("lab-15-icmp-exfil", gen_15_icmp_exfil),
     ]
 
     manifest = {}
