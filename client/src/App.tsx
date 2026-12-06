@@ -4,8 +4,10 @@ import {
   FolderInput,
   Globe,
   Layers,
+  Menu,
   Settings,
   Wrench,
+  X,
 } from 'lucide-react';
 import { api, isServerGeminiEnabled } from './api';
 import { CrawlerView } from './components/CrawlerView';
@@ -17,6 +19,14 @@ import { ToolboxView } from './components/ToolboxView';
 import type { Challenge, CtftimeEvent, LangMode, RoadmapModule, RuntimeMode, SettingsData, TrackId } from './types';
 
 type TabId = 'roadmap' | 'labs' | 'crawler' | 'local' | 'toolbox';
+
+const TAB_TITLES: Record<TabId, string> = {
+  roadmap: 'Lộ trình học CTF Forensics',
+  labs: 'Phòng Lab & Kho bài tập',
+  crawler: 'Kho Tự động & Dịch thuật',
+  local: 'Nhập & Soi tệp từ máy',
+  toolbox: 'Toolbox & Cheat Sheet',
+};
 
 function readStoredTheme(): ThemeChoice {
   try {
@@ -38,6 +48,8 @@ function applyThemeChoice(choice: ThemeChoice) {
 
 export function App() {
   const [activeTab, setActiveTab] = useState<TabId>('roadmap');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   const [modules, setModules] = useState<RoadmapModule[]>([]);
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [settings, setSettings] = useState<SettingsData | null>(null);
@@ -62,48 +74,50 @@ export function App() {
       const byId = new Map(prev.map((c) => [c.id, c]));
       for (const item of incoming) {
         const existing = byId.get(item.id);
-        byId.set(item.id, existing ? { ...item, solved: existing.solved || item.solved, user_notes: existing.user_notes || item.user_notes } : item);
+        byId.set(
+          item.id,
+          existing
+            ? { ...item, solved: existing.solved || item.solved, user_notes: existing.user_notes || item.user_notes }
+            : item
+        );
       }
       return Array.from(byId.values());
     });
   }, []);
 
-  const runAutoSync = useCallback(async (force = false) => {
-    setSyncStatus('syncing');
-    try {
-      const feed = await api.autoFeed(force);
-      if (Array.isArray(feed.items) && feed.items.length > 0) {
-        setAutoFeedItems(feed.items);
-        mergeChallenges(feed.items);
-        api.roadmap().then(setModules).catch(() => {});
+  const runAutoSync = useCallback(
+    async (force = false) => {
+      setSyncStatus('syncing');
+      try {
+        const feed = await api.autoFeed(force);
+        if (Array.isArray(feed.items) && feed.items.length > 0) {
+          setAutoFeedItems(feed.items);
+          mergeChallenges(feed.items);
+          api.roadmap().then(setModules).catch(() => {});
+        }
+        if (Array.isArray(feed.ctftime)) {
+          setCtftimeEvents(feed.ctftime);
+        }
+        if (feed.synced_at) setLastSyncedAt(feed.synced_at);
+      } catch {
+      } finally {
+        setSyncStatus('synced');
       }
-      if (Array.isArray(feed.ctftime)) {
-        setCtftimeEvents(feed.ctftime);
-      }
-      if (feed.synced_at) setLastSyncedAt(feed.synced_at);
-    } catch {
-      // Keep baseline catalog usable if offline
-    } finally {
-      setSyncStatus('synced');
-    }
-  }, [mergeChallenges]);
+    },
+    [mergeChallenges]
+  );
 
   const loadAll = useCallback(async () => {
     try {
       const mode = await api.runtimeMode();
       setRuntimeMode(mode);
       setServerGeminiEnabled(isServerGeminiEnabled());
-      const [mods, chals, sett] = await Promise.all([
-        api.roadmap(),
-        api.challenges(),
-        api.getSettings(),
-      ]);
+      const [mods, chals, sett] = await Promise.all([api.roadmap(), api.challenges(), api.getSettings()]);
       setModules(mods);
       setChallenges(chals);
       setSettings(sett);
       setLangMode(sett.default_lang || 'vi');
       setLoadError('');
-      // Automatically crawl live Forensics feed & CTFtime in background (zero click)
       void runAutoSync(false);
     } catch (err) {
       setLoadError((err as Error).message);
@@ -142,7 +156,9 @@ export function App() {
 
   const stats = useMemo(() => {
     const solved = challenges.filter((c) => c.solved).length;
-    return { solved, total: challenges.length };
+    const total = challenges.length;
+    const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
+    return { solved, total, pct };
   }, [challenges]);
 
   const handleChallengeUpdated = (updated: Challenge) => {
@@ -167,167 +183,248 @@ export function App() {
     setTrackFilter(track);
     if (challengeId) setSelectedLabId(challengeId);
     setActiveTab('labs');
+    setDrawerOpen(false);
+  };
+
+  const selectTab = (tab: TabId) => {
+    setActiveTab(tab);
+    setDrawerOpen(false);
   };
 
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true">0x</div>
-          <div>
-            <h1 className="brand-title">TraceLab</h1>
-            <p className="brand-sub">Học CTF Forensics thực chiến</p>
+    <div className="app-layout">
+      <div
+        className="mobile-backdrop"
+        data-open={drawerOpen ? 'true' : undefined}
+        onClick={() => setDrawerOpen(false)}
+      />
+
+      {/* Left Sidebar Navigation */}
+      <aside className="sidebar" data-open={drawerOpen ? 'true' : undefined} aria-label="Thanh điều hướng chính">
+        <div>
+          <div className="brand" style={{ justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+              <div className="brand-mark" aria-hidden="true">0x</div>
+              <div>
+                <h1 className="brand-title">TraceLab</h1>
+                <p className="brand-sub">CTF Forensics Lab</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm mobile-menu-btn"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Đóng menu"
+            >
+              <X size={15} />
+            </button>
           </div>
+
+          <nav className="sidebar-nav">
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={activeTab === 'roadmap' ? 'page' : undefined}
+              onClick={() => selectTab('roadmap')}
+            >
+              <span className="nav-item-main">
+                <Compass size={17} />
+                <span>Lộ trình học</span>
+              </span>
+              <span className="nav-pill">5</span>
+            </button>
+
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={activeTab === 'labs' ? 'page' : undefined}
+              onClick={() => selectTab('labs')}
+            >
+              <span className="nav-item-main">
+                <Layers size={17} />
+                <span>Phòng Lab</span>
+              </span>
+              <span className="nav-pill tabular">{challenges.length}</span>
+            </button>
+
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={activeTab === 'crawler' ? 'page' : undefined}
+              onClick={() => selectTab('crawler')}
+            >
+              <span className="nav-item-main">
+                <Globe size={17} />
+                <span>Kho Tự động</span>
+              </span>
+              {autoFeedItems.length > 0 && <span className="nav-pill tabular">+{autoFeedItems.length}</span>}
+            </button>
+
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={activeTab === 'local' ? 'page' : undefined}
+              onClick={() => selectTab('local')}
+            >
+              <span className="nav-item-main">
+                <FolderInput size={17} />
+                <span>Tệp của bạn</span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={activeTab === 'toolbox' ? 'page' : undefined}
+              onClick={() => selectTab('toolbox')}
+            >
+              <span className="nav-item-main">
+                <Wrench size={17} />
+                <span>Toolbox</span>
+              </span>
+            </button>
+          </nav>
         </div>
 
-        <nav className="nav-tabs" aria-label="Điều hướng chính">
-          <button
-            type="button"
-            className="nav-tab"
-            aria-current={activeTab === 'roadmap' ? 'page' : undefined}
-            onClick={() => setActiveTab('roadmap')}
-          >
-            <Compass size={16} />
-            <span>Lộ trình</span>
-          </button>
-          <button
-            type="button"
-            className="nav-tab"
-            aria-current={activeTab === 'labs' ? 'page' : undefined}
-            onClick={() => setActiveTab('labs')}
-          >
-            <Layers size={16} />
-            <span>Phòng Lab</span>
-            <span className="nav-count">{challenges.length}</span>
-          </button>
-          <button
-            type="button"
-            className="nav-tab"
-            aria-current={activeTab === 'crawler' ? 'page' : undefined}
-            onClick={() => setActiveTab('crawler')}
-          >
-            <Globe size={16} />
-            <span>Kho Tự động & Dịch</span>
-          </button>
-          <button
-            type="button"
-            className="nav-tab"
-            aria-current={activeTab === 'local' ? 'page' : undefined}
-            onClick={() => setActiveTab('local')}
-          >
-            <FolderInput size={16} />
-            <span>Tệp của bạn</span>
-          </button>
-          <button
-            type="button"
-            className="nav-tab"
-            aria-current={activeTab === 'toolbox' ? 'page' : undefined}
-            onClick={() => setActiveTab('toolbox')}
-          >
-            <Wrench size={16} />
-            <span>Toolbox</span>
-          </button>
-        </nav>
-
-        <div className="topbar-right">
-          <span className="progress-pill" title="Số bài đã hoàn thành">
-            {stats.solved}/{stats.total} đã xong
-          </span>
-
-          <div className="seg-group" role="group" aria-label="Chuyển ngôn ngữ hiển thị">
-            <button
-              type="button"
-              className="seg-btn"
-              aria-pressed={langMode === 'vi'}
-              onClick={() => handleLangChange('vi')}
-            >
-              VI
-            </button>
-            <button
-              type="button"
-              className="seg-btn"
-              aria-pressed={langMode === 'en'}
-              onClick={() => handleLangChange('en')}
-            >
-              EN
-            </button>
-            <button
-              type="button"
-              className="seg-btn"
-              aria-pressed={langMode === 'bilingual'}
-              onClick={() => handleLangChange('bilingual')}
-            >
-              Song ngữ
-            </button>
+        <div className="sidebar-footer">
+          <div className="sidebar-progress-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+              <span style={{ color: 'var(--ink-muted)' }}>Tiến độ cá nhân</span>
+              <strong className="tabular mono">{stats.solved}/{stats.total}</strong>
+            </div>
+            <div style={{ height: 6, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${stats.pct}%`,
+                  height: '100%',
+                  background: 'var(--solved)',
+                  transition: 'width 0.25s ease',
+                }}
+              />
+            </div>
           </div>
 
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Mở cài đặt"
-          >
-            <Settings size={15} />
-            <span>Cài đặt</span>
-          </button>
+          <div className="sync-status">
+            <span className={`sync-dot ${syncStatus === 'syncing' ? 'sync-dot-busy' : ''}`} />
+            <span>
+              {syncStatus === 'syncing'
+                ? 'Đang tự động cập nhật bài...'
+                : `Đồng bộ tự động (${autoFeedItems.length} bài)`}
+            </span>
+          </div>
         </div>
-      </header>
+      </aside>
 
-      <main className="main-content">
-        {loadError && (
-          <div className="alert alert-err" style={{ marginBottom: '1rem' }}>
-            Không kết nối được backend TraceLab: {loadError}
+      {/* Main Workspace Column */}
+      <div className="workspace-col">
+        <header className="topbar-minimal">
+          <div className="topbar-title-group">
+            <button
+              type="button"
+              className="btn btn-sm mobile-menu-btn"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Mở menu điều hướng"
+            >
+              <Menu size={16} />
+            </button>
+            <span className="topbar-section-title">{TAB_TITLES[activeTab]}</span>
           </div>
-        )}
 
-        {activeTab === 'roadmap' && (
-          <RoadmapView
-            modules={modules}
-            challenges={challenges}
-            langMode={langMode}
-            syncStatus={syncStatus}
-            autoFeedCount={autoFeedItems.length}
-            onOpenTrackLabs={openChallengeInLabs}
-          />
-        )}
+          <div className="topbar-actions">
+            <div className="seg-group" role="group" aria-label="Ngôn ngữ">
+              <button
+                type="button"
+                className="seg-btn"
+                aria-pressed={langMode === 'vi'}
+                onClick={() => handleLangChange('vi')}
+              >
+                VI
+              </button>
+              <button
+                type="button"
+                className="seg-btn"
+                aria-pressed={langMode === 'en'}
+                onClick={() => handleLangChange('en')}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className="seg-btn"
+                aria-pressed={langMode === 'bilingual'}
+                onClick={() => handleLangChange('bilingual')}
+              >
+                Song ngữ
+              </button>
+            </div>
 
-        {activeTab === 'labs' && (
-          <LabsView
-            challenges={challenges}
-            langMode={langMode}
-            trackFilter={trackFilter}
-            initialSelectedId={selectedLabId}
-            onTrackFilterChange={setTrackFilter}
-            onChallengeUpdated={handleChallengeUpdated}
-            onChallengeDeleted={handleChallengeDeleted}
-          />
-        )}
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Mở cài đặt"
+            >
+              <Settings size={15} />
+              <span>Cài đặt</span>
+            </button>
+          </div>
+        </header>
 
-        {activeTab === 'crawler' && (
-          <CrawlerView
-            autoFeedItems={autoFeedItems}
-            ctftimeEvents={ctftimeEvents}
-            syncStatus={syncStatus}
-            lastSyncedAt={lastSyncedAt}
-            onSyncNow={() => runAutoSync(true)}
-            onAddedChallenge={handleChallengeAdded}
-            onOpenChallenge={(c) => openChallengeInLabs(c.track, c.id)}
-          />
-        )}
+        <main className="main-content">
+          {loadError && (
+            <div className="alert alert-err" style={{ marginBottom: '1rem' }}>
+              Không kết nối được backend TraceLab: {loadError}
+            </div>
+          )}
 
-        {activeTab === 'local' && (
-          <LocalImportView
-            runtimeMode={runtimeMode}
-            onImported={(c) => {
-              handleChallengeAdded(c);
-              setSelectedLabId(c.id);
-            }}
-            onOpenLabs={() => setActiveTab('labs')}
-          />
-        )}
+          {activeTab === 'roadmap' && (
+            <RoadmapView
+              modules={modules}
+              challenges={challenges}
+              langMode={langMode}
+              autoFeedCount={autoFeedItems.length}
+              onOpenTrackLabs={openChallengeInLabs}
+            />
+          )}
 
-        {activeTab === 'toolbox' && <ToolboxView />}
-      </main>
+          {activeTab === 'labs' && (
+            <LabsView
+              challenges={challenges}
+              langMode={langMode}
+              trackFilter={trackFilter}
+              initialSelectedId={selectedLabId}
+              onTrackFilterChange={setTrackFilter}
+              onChallengeUpdated={handleChallengeUpdated}
+              onChallengeDeleted={handleChallengeDeleted}
+            />
+          )}
+
+          {activeTab === 'crawler' && (
+            <CrawlerView
+              autoFeedItems={autoFeedItems}
+              ctftimeEvents={ctftimeEvents}
+              syncStatus={syncStatus}
+              lastSyncedAt={lastSyncedAt}
+              onSyncNow={() => runAutoSync(true)}
+              onAddedChallenge={handleChallengeAdded}
+              onOpenChallenge={(c) => openChallengeInLabs(c.track, c.id)}
+            />
+          )}
+
+          {activeTab === 'local' && (
+            <LocalImportView
+              runtimeMode={runtimeMode}
+              onImported={(c) => {
+                handleChallengeAdded(c);
+                setSelectedLabId(c.id);
+              }}
+              onOpenLabs={() => setActiveTab('labs')}
+            />
+          )}
+
+          {activeTab === 'toolbox' && <ToolboxView />}
+        </main>
+      </div>
 
       <SettingsDialog
         open={settingsOpen}

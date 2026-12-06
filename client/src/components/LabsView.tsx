@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Search, Sparkles } from 'lucide-react';
+import { CheckCircle2, Search } from 'lucide-react';
 import type { Challenge, LangMode, TrackId } from '../types';
 import { ChallengeDossier } from './ChallengeDossier';
 
@@ -13,16 +13,7 @@ interface LabsViewProps {
   onChallengeDeleted: (id: string) => void;
 }
 
-const TRACK_OPTIONS: Array<{ id: 'all' | TrackId; label: string }> = [
-  { id: 'all', label: 'Tất cả nhánh' },
-  { id: 'triage', label: 'Triage & Magic' },
-  { id: 'file-stego', label: 'File & Stego' },
-  { id: 'network', label: 'Network PCAP' },
-  { id: 'disk', label: 'Disk & Git' },
-  { id: 'memory-logs', label: 'Memory & Logs' },
-];
-
-type CuratedFilter = 'all' | 'starter' | 'lab' | 'iconic' | 'auto' | 'unsolved';
+type CollectionFilter = 'all' | 'starter' | 'lab' | 'iconic' | 'auto' | 'unsolved';
 
 export function LabsView({
   challenges,
@@ -33,7 +24,7 @@ export function LabsView({
   onChallengeUpdated,
   onChallengeDeleted,
 }: LabsViewProps) {
-  const [curatedFilter, setCuratedFilter] = useState<CuratedFilter>('all');
+  const [collection, setCollection] = useState<CollectionFilter>('all');
   const [diffFilter, setDiffFilter] = useState<'all' | 'easy' | 'medium' | 'hard'>('all');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string>(initialSelectedId || '');
@@ -41,7 +32,7 @@ export function LabsView({
   useEffect(() => {
     if (initialSelectedId) {
       setSelectedId(initialSelectedId);
-      setCuratedFilter('all');
+      setCollection('all');
       setDiffFilter('all');
       setQuery('');
     }
@@ -52,18 +43,18 @@ export function LabsView({
     return challenges.filter((c) => {
       if (trackFilter !== 'all' && c.track !== trackFilter) return false;
       if (diffFilter !== 'all' && c.difficulty !== diffFilter) return false;
-      if (curatedFilter === 'starter' && !c.is_starter && c.difficulty !== 'easy') return false;
-      if (curatedFilter === 'lab' && c.source_type !== 'lab') return false;
-      if (curatedFilter === 'iconic' && !c.is_iconic) return false;
-      if (curatedFilter === 'auto' && !c.auto_crawled && c.source_type !== 'crawled') return false;
-      if (curatedFilter === 'unsolved' && c.solved) return false;
+      if (collection === 'starter' && !c.is_starter && c.difficulty !== 'easy') return false;
+      if (collection === 'lab' && c.source_type !== 'lab') return false;
+      if (collection === 'iconic' && !c.is_iconic) return false;
+      if (collection === 'auto' && !c.auto_crawled && c.source_type !== 'crawled') return false;
+      if (collection === 'unsolved' && c.solved) return false;
       if (q) {
         const hay = `${c.title_vi} ${c.title_en} ${c.description_vi} ${c.description_en} ${c.source_name}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [challenges, trackFilter, curatedFilter, diffFilter, query]);
+  }, [challenges, trackFilter, collection, diffFilter, query]);
 
   const activeChallenge = useMemo(() => {
     return filtered.find((c) => c.id === selectedId) || filtered[0] || null;
@@ -71,93 +62,77 @@ export function LabsView({
 
   return (
     <section aria-labelledby="labs-heading">
-      <div className="page-header">
+      <div className="section-head">
         <div>
-          <h2 id="labs-heading">Phòng Lab & Kho bài tập Forensics ({challenges.length} bài)</h2>
+          <h2 id="labs-heading">Phòng Lab &amp; Kho bài tập ({filtered.length}/{challenges.length})</h2>
           <p>
-            Bao gồm 15 bài Lab thực hành có file thật để tải về & chấm Flag, 16 bài kinh điển nổi tiếng (picoCTF / DFIR), và các bài tự động crawl từ GitHub.
+            Chọn bài ở danh sách bên trái để xem đề bài, tải tệp chứng cứ, soi Hex nhanh và nộp Flag.
           </p>
         </div>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="panel" style={{ marginBottom: '1rem', display: 'grid', gap: '0.75rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-          {TRACK_OPTIONS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`btn btn-sm ${trackFilter === t.id ? 'btn-primary' : ''}`}
-              onClick={() => onTrackFilterChange(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
+      {/* Single Clean Filter Toolbar */}
+      <div className="filter-bar-clean">
+        <div style={{ position: 'relative' }}>
+          <Search
+            size={15}
+            style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-muted)' }}
+          />
+          <input
+            type="search"
+            className="input"
+            style={{ paddingLeft: '2.1rem' }}
+            placeholder="Tìm bài theo tên, giao thức (ICMP, DNS, EVTX)..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-          {(
-            [
-              { id: 'all', label: `Tất cả (${challenges.length})` },
-              { id: 'starter', label: 'Mở đầu (Newbie)' },
-              { id: 'lab', label: 'Lab có file thật (15)' },
-              { id: 'iconic', label: 'Kinh điển nổi tiếng' },
-              { id: 'auto', label: 'Tự động crawl' },
-              { id: 'unsolved', label: 'Chưa hoàn thành' },
-            ] as Array<{ id: CuratedFilter; label: string }>
-          ).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              className="seg-btn"
-              aria-pressed={curatedFilter === f.id}
-              style={{
-                border: '1px solid var(--border-subtle)',
-                background: curatedFilter === f.id ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                color: curatedFilter === f.id ? 'var(--accent)' : 'var(--ink-muted)',
-              }}
-              onClick={() => setCuratedFilter(f.id)}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <select
+          aria-label="Lọc theo bộ sưu tập"
+          className="select"
+          value={collection}
+          onChange={(e) => setCollection(e.target.value as CollectionFilter)}
+        >
+          <option value="all">Tất cả ({challenges.length})</option>
+          <option value="starter">Mở đầu (Newbie)</option>
+          <option value="lab">Lab có file thật (15)</option>
+          <option value="iconic">Kinh điển nổi tiếng</option>
+          <option value="auto">Tự động crawl</option>
+          <option value="unsolved">Chưa hoàn thành</option>
+        </select>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
-          <div style={{ position: 'relative', flex: '1 1 260px' }}>
-            <Search
-              size={15}
-              style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-muted)' }}
-            />
-            <input
-              type="search"
-              className="input"
-              style={{ paddingLeft: '2rem' }}
-              placeholder="Tìm theo tên bài, giao thức (ICMP, DNS, EVTX), công cụ..."
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
+        <select
+          aria-label="Lọc theo nhánh Forensics"
+          className="select"
+          value={trackFilter}
+          onChange={(e) => onTrackFilterChange(e.target.value as 'all' | TrackId)}
+        >
+          <option value="all">Mọi nhánh</option>
+          <option value="triage">01 · Triage &amp; Magic</option>
+          <option value="file-stego">02 · File &amp; Stego</option>
+          <option value="network">03 · Network PCAP</option>
+          <option value="disk">04 · Disk &amp; Git</option>
+          <option value="memory-logs">05 · Memory &amp; Logs</option>
+        </select>
 
-          <select
-            aria-label="Lọc theo độ khó"
-            className="select"
-            style={{ width: 'auto' }}
-            value={diffFilter}
-            onChange={(e) => setDiffFilter(e.target.value as 'all' | 'easy' | 'medium' | 'hard')}
-          >
-            <option value="all">Mọi độ khó</option>
-            <option value="easy">Easy (Mở đầu)</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
-          </select>
-        </div>
+        <select
+          aria-label="Lọc theo độ khó"
+          className="select"
+          value={diffFilter}
+          onChange={(e) => setDiffFilter(e.target.value as 'all' | 'easy' | 'medium' | 'hard')}
+        >
+          <option value="all">Mọi độ khó</option>
+          <option value="easy">Easy</option>
+          <option value="medium">Medium</option>
+          <option value="hard">Hard</option>
+        </select>
       </div>
 
       {filtered.length === 0 ? (
         <div className="panel">
           <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
-            Không có bài nào khớp bộ lọc hiện tại. Hãy đặt lại bộ lọc hoặc chọn nhánh khác.
+            Không có bài nào khớp bộ lọc hiện tại. Hãy chọn "Tất cả" hoặc xóa từ khóa tìm kiếm.
           </p>
         </div>
       ) : (
@@ -165,41 +140,36 @@ export function LabsView({
           <div className="challenge-list" role="listbox" aria-label="Danh sách bài tập">
             {filtered.map((item) => {
               const isSelected = activeChallenge?.id === item.id;
+              const typeLabel =
+                item.source_type === 'lab'
+                  ? 'File Lab'
+                  : item.source_type === 'local'
+                    ? 'Tệp của bạn'
+                    : item.auto_crawled
+                      ? 'Tự động crawl'
+                      : 'Kinh điển';
+
               return (
                 <button
                   key={item.id}
                   type="button"
                   role="option"
                   aria-selected={isSelected}
-                  className="challenge-item"
-                  data-track={item.track}
+                  className="challenge-row"
                   onClick={() => setSelectedId(item.id)}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                      <span className={`badge badge-${item.difficulty}`}>{item.difficulty}</span>
-                      {item.is_iconic && (
-                        <span className="badge badge-iconic">
-                          <Sparkles size={11} /> Kinh điển
-                        </span>
-                      )}
-                    </div>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-                      {item.source_type === 'lab'
-                        ? 'File Lab'
-                        : item.source_type === 'local'
-                          ? 'Local'
-                          : item.auto_crawled
-                            ? 'Auto-Crawl'
-                            : 'Archive'}
-                    </span>
-                  </div>
-                  <div style={{ fontWeight: 600, fontSize: '0.94rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {item.solved && <CheckCircle2 size={15} style={{ color: 'var(--solved)', flexShrink: 0 }} />}
+                  <div className="row-title">
+                    {item.solved ? (
+                      <CheckCircle2 size={15} style={{ color: 'var(--solved)', flexShrink: 0 }} />
+                    ) : (
+                      <span className="track-dot" data-track={item.track} />
+                    )}
                     <span>{langMode === 'en' ? item.title_en : item.title_vi}</span>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                    {item.files.length > 0 ? `${item.files[0].name}` : item.source_name}
+                  <div className="row-meta">
+                    <span style={{ textTransform: 'capitalize' }}>{item.difficulty}</span>
+                    <span>·</span>
+                    <span>{typeLabel}</span>
                   </div>
                 </button>
               );

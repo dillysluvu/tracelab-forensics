@@ -14,6 +14,8 @@ interface CrawlerViewProps {
   onOpenChallenge: (c: Challenge) => void;
 }
 
+type CrawlTab = 'feed' | 'tools';
+
 export function CrawlerView({
   autoFeedItems,
   ctftimeEvents,
@@ -23,6 +25,8 @@ export function CrawlerView({
   onAddedChallenge,
   onOpenChallenge,
 }: CrawlerViewProps) {
+  const [subTab, setSubTab] = useState<CrawlTab>('feed');
+
   const [urlInput, setUrlInput] = useState('');
   const [fetchingUrl, setFetchingUrl] = useState(false);
   const [urlFeedback, setUrlFeedback] = useState<{ ok: boolean; text: string; item?: Challenge } | null>(null);
@@ -64,7 +68,7 @@ export function CrawlerView({
       const [from, to] = transDir === 'en-vi' ? (['en', 'vi'] as const) : (['vi', 'en'] as const);
       const res = await api.translateText(transInput, from, to);
       setTransOutput(res.translated);
-      setTransMeta(`Nguồn dịch: ${res.provider}${res.cached ? ' (cache)' : ''}`);
+      setTransMeta(`Nguồn: ${res.provider}${res.cached ? ' (cache)' : ''}`);
     } catch (err) {
       setTransOutput(`Lỗi dịch: ${(err as Error).message}`);
     } finally {
@@ -73,192 +77,189 @@ export function CrawlerView({
   };
 
   return (
-    <section aria-labelledby="crawler-heading" style={{ display: 'grid', gap: '1.15rem' }}>
-      <div className="page-header">
+    <section aria-labelledby="crawler-heading" style={{ display: 'grid', gap: '1rem' }}>
+      <div className="section-head">
         <div>
-          <h2 id="crawler-heading">Kho bài Tự động Crawl & Dịch thuật Anh ↔ Việt</h2>
+          <h2 id="crawler-heading">Kho bài Tự động &amp; Dịch thuật</h2>
           <p>
-            Hệ thống tự động thu thập writeup Forensics công khai từ GitHub & lịch giải CTFtime mỗi lần bạn mở web (cache trên Edge 6 giờ), tự phân loại nhánh và dịch sang Tiếng Việt.
+            Bài viết Forensics mới và lịch CTFtime được tự động đồng bộ &amp; dịch Anh → Việt khi mở trang (Edge cache 6 giờ).
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={onSyncNow}
-          disabled={syncStatus === 'syncing'}
-        >
+        <button type="button" className="btn btn-sm" onClick={onSyncNow} disabled={syncStatus === 'syncing'}>
           <RefreshCw size={14} />
           <span>{syncStatus === 'syncing' ? 'Đang đồng bộ...' : 'Làm mới ngay'}</span>
         </button>
       </div>
 
-      {/* Live Auto-Crawled Feed */}
-      <div className="panel" style={{ display: 'grid', gap: '0.85rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Sparkles size={17} style={{ color: 'var(--evidence)' }} />
-            <h3 style={{ margin: 0, fontSize: '1.08rem' }}>
-              Bài mới tự động thu thập & dịch ({autoFeedItems.length} bài)
-            </h3>
-          </div>
-          <span className="sync-pill">
-            <span className={`sync-dot ${syncStatus === 'syncing' ? 'sync-dot-busy' : ''}`} />
-            {syncStatus === 'syncing'
-              ? 'Đang lấy & dịch bài mới...'
-              : lastSyncedAt
-                ? `Đồng bộ lúc ${new Date(lastSyncedAt).toLocaleTimeString('vi-VN')}`
-                : 'Đã đồng bộ'}
-          </span>
-        </div>
-
-        {autoFeedItems.length === 0 ? (
-          <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-            {syncStatus === 'syncing'
-              ? 'Đang tải và dịch bài viết Forensics tự động từ kho GitHub...'
-              : 'Chưa có dữ liệu tự động (có thể bấm "Làm mới ngay" ở góc phải).'}
-          </p>
-        ) : (
-          <div className="grid-auto">
-            {autoFeedItems.map((item) => (
-              <article
-                key={item.id}
-                className="panel"
-                style={{
-                  padding: '0.85rem',
-                  display: 'grid',
-                  gap: '0.45rem',
-                  alignContent: 'space-between',
-                  borderLeft: '3px solid var(--accent)',
-                }}
-              >
-                <div style={{ display: 'grid', gap: '0.3rem' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                    <span className="badge badge-track">{item.track}</span>
-                    <span className={`badge badge-${item.difficulty}`}>{item.difficulty}</span>
-                  </div>
-                  <strong style={{ fontSize: '0.96rem' }}>{item.title_vi}</strong>
-                  <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-                    {item.description_vi.slice(0, 140)}
-                    {item.description_vi.length > 140 ? '...' : ''}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => onOpenChallenge(item)}
-                >
-                  <span>Đọc bài & Writeup</span>
-                  <ArrowRight size={13} />
-                </button>
-              </article>
-            ))}
-          </div>
-        )}
+      <div className="subtabs" role="tablist" aria-label="Chức năng crawl và dịch">
+        <button
+          type="button"
+          className={`btn btn-sm ${subTab === 'feed' ? 'btn-primary' : ''}`}
+          onClick={() => setSubTab('feed')}
+        >
+          <Sparkles size={14} />
+          <span>Kho bài tự động ({autoFeedItems.length}) &amp; Lịch CTFtime</span>
+        </button>
+        <button
+          type="button"
+          className={`btn btn-sm ${subTab === 'tools' ? 'btn-primary' : ''}`}
+          onClick={() => setSubTab('tools')}
+        >
+          <Globe size={14} />
+          <span>Thêm URL &amp; Dịch nhanh EN ↔ VI</span>
+        </button>
       </div>
 
-      {/* Upcoming CTFtime Events (auto-loaded) */}
-      <div className="panel" style={{ display: 'grid', gap: '0.7rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Calendar size={17} style={{ color: 'var(--accent)' }} />
-          <h3 style={{ margin: 0, fontSize: '1.06rem' }}>
-            Giải CTF quốc tế sắp diễn ra (CTFtime RSS · tự động cập nhật)
-          </h3>
-        </div>
-        {ctftimeEvents.length === 0 ? (
-          <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-            {syncStatus === 'syncing' ? 'Đang tải lịch thi từ CTFtime...' : 'Chưa tải được danh sách giải sắp tới.'}
-          </p>
-        ) : (
-          <div className="grid-auto">
-            {ctftimeEvents.slice(0, 6).map((ev) => (
-              <a
-                key={ev.link}
-                href={ev.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-sm)',
-                  padding: '0.65rem 0.8rem',
-                  display: 'grid',
-                  gap: 3,
-                  color: 'inherit',
-                }}
-              >
-                <strong style={{ color: 'var(--accent)', fontSize: '0.92rem' }}>{ev.title}</strong>
-                <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                  {ev.format} · {ev.startDate || ev.pubDate}
-                </span>
-              </a>
-            ))}
-          </div>
-        )}
-      </div>
+      {subTab === 'feed' && (
+        <div style={{ display: 'grid', gap: '1rem' }}>
+          <div className="panel" style={{ display: 'grid', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Writeup Forensics tự động cập nhật</h3>
+              <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                {lastSyncedAt ? `Cập nhật lúc ${new Date(lastSyncedAt).toLocaleTimeString('vi-VN')}` : 'Đang đồng bộ...'}
+              </span>
+            </div>
 
-      {/* Optional Manual URL + Ad-hoc Translator */}
-      <div className="grid-2">
-        <div className="panel" style={{ display: 'grid', gap: '0.7rem', alignContent: 'start' }}>
-          <h3 style={{ margin: 0, fontSize: '1.04rem' }}>Thêm bài từ URL bất kỳ (tùy chọn)</h3>
-          <form onSubmit={handleFetchUrl} style={{ display: 'grid', gap: '0.55rem' }}>
-            <input
-              type="url"
-              className="input"
-              placeholder="Dán link GitHub (.md), CTFtime writeup hoặc blog Forensics (https://...)"
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              required
+            {autoFeedItems.length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
+                {syncStatus === 'syncing' ? 'Đang lấy bài từ GitHub...' : 'Chưa có bài mới.'}
+              </p>
+            ) : (
+              <div className="grid-auto">
+                {autoFeedItems.map((item) => (
+                  <article
+                    key={item.id}
+                    className="panel"
+                    style={{
+                      padding: '0.9rem',
+                      display: 'grid',
+                      gap: '0.55rem',
+                      alignContent: 'space-between',
+                    }}
+                  >
+                    <div style={{ display: 'grid', gap: '0.35rem' }}>
+                      <div className="row-meta">
+                        <span className="track-dot" data-track={item.track} />
+                        <span>{item.track}</span>
+                        <span>·</span>
+                        <span style={{ textTransform: 'capitalize' }}>{item.difficulty}</span>
+                      </div>
+                      <strong style={{ fontSize: '0.96rem', lineHeight: 1.35 }}>{item.title_vi}</strong>
+                      <p className="line-clamp-2" style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
+                        {item.description_vi}
+                      </p>
+                    </div>
+                    <button type="button" className="btn btn-sm" onClick={() => onOpenChallenge(item)}>
+                      <span>Mở bài học</span>
+                      <ArrowRight size={13} />
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="panel" style={{ display: 'grid', gap: '0.7rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Calendar size={16} style={{ color: 'var(--accent)' }} />
+              <h3 style={{ margin: 0, fontSize: '1.04rem' }}>Giải CTF sắp diễn ra (CTFtime RSS)</h3>
+            </div>
+            {ctftimeEvents.length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--ink-muted)' }}>Đang tải lịch thi...</p>
+            ) : (
+              <div className="grid-auto">
+                {ctftimeEvents.slice(0, 6).map((ev) => (
+                  <a
+                    key={ev.link}
+                    href={ev.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 'var(--radius-sm)',
+                      padding: '0.65rem 0.8rem',
+                      display: 'grid',
+                      gap: 3,
+                      color: 'inherit',
+                    }}
+                  >
+                    <strong style={{ color: 'var(--accent)', fontSize: '0.9rem' }}>{ev.title}</strong>
+                    <span style={{ fontSize: '0.77rem', color: 'var(--ink-muted)' }}>
+                      {ev.format} · {ev.startDate || ev.pubDate}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {subTab === 'tools' && (
+        <div className="grid-2">
+          <div className="panel" style={{ display: 'grid', gap: '0.7rem', alignContent: 'start' }}>
+            <h3 style={{ margin: 0, fontSize: '1.04rem' }}>Crawl &amp; Dịch từ URL bài viết bất kỳ</h3>
+            <form onSubmit={handleFetchUrl} style={{ display: 'grid', gap: '0.6rem' }}>
+              <input
+                type="url"
+                className="input"
+                placeholder="Dán link GitHub (.md), CTFtime writeup hoặc blog Forensics (https://...)"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                required
+              />
+              <button type="submit" className="btn btn-primary btn-sm" disabled={fetchingUrl} style={{ justifySelf: 'start' }}>
+                <Globe size={14} />
+                <span>{fetchingUrl ? 'Đang tải & dịch...' : 'Crawl vào Kho bài'}</span>
+              </button>
+            </form>
+            {urlFeedback && (
+              <div className={`alert ${urlFeedback.ok ? 'alert-ok' : 'alert-err'}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <span>{urlFeedback.text}</span>
+                {urlFeedback.item && (
+                  <button type="button" className="btn btn-sm" onClick={() => onOpenChallenge(urlFeedback.item!)}>
+                    Mở bài
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="panel" style={{ display: 'grid', gap: '0.65rem', alignContent: 'start' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: '1.04rem' }}>Dịch nhanh đoạn đề bài / Writeup</h3>
+              <select
+                aria-label="Chiều dịch"
+                className="select"
+                style={{ width: 'auto' }}
+                value={transDir}
+                onChange={(e) => setTransDir(e.target.value as 'en-vi' | 'vi-en')}
+              >
+                <option value="en-vi">Anh → Việt</option>
+                <option value="vi-en">Việt → Anh</option>
+              </select>
+            </div>
+            <textarea
+              className="textarea"
+              value={transInput}
+              onChange={(e) => setTransInput(e.target.value)}
+              placeholder="Dán văn bản (các đoạn `code` được giữ nguyên)..."
             />
-            <button type="submit" className="btn btn-primary btn-sm" disabled={fetchingUrl} style={{ justifySelf: 'start' }}>
-              <Globe size={14} />
-              <span>{fetchingUrl ? 'Đang tải & dịch...' : 'Crawl & Dịch vào kho'}</span>
-            </button>
-          </form>
-          {urlFeedback && (
-            <div className={`alert ${urlFeedback.ok ? 'alert-ok' : 'alert-err'}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <span>{urlFeedback.text}</span>
-              {urlFeedback.item && (
-                <button type="button" className="btn btn-sm" onClick={() => onOpenChallenge(urlFeedback.item!)}>
-                  Mở bài
-                </button>
-              )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>{transMeta}</span>
+              <button type="button" className="btn btn-primary btn-sm" onClick={handleTranslate} disabled={translating}>
+                <Languages size={14} />
+                <span>{translating ? 'Đang dịch...' : 'Dịch ngay'}</span>
+              </button>
             </div>
-          )}
-        </div>
-
-        <div className="panel" style={{ display: 'grid', gap: '0.65rem', alignContent: 'start' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <h3 style={{ margin: 0, fontSize: '1.04rem' }}>Dịch nhanh đề bài / Writeup</h3>
-            <select
-              aria-label="Chiều dịch"
-              className="select"
-              style={{ width: 'auto' }}
-              value={transDir}
-              onChange={(e) => setTransDir(e.target.value as 'en-vi' | 'vi-en')}
-            >
-              <option value="en-vi">Anh → Việt</option>
-              <option value="vi-en">Việt → Anh</option>
-            </select>
+            {transOutput && (
+              <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.65rem' }}>
+                <SafeMarkdown content={transOutput} />
+              </div>
+            )}
           </div>
-          <textarea
-            className="textarea"
-            value={transInput}
-            onChange={(e) => setTransInput(e.target.value)}
-            placeholder="Dán đoạn mô tả CTF hoặc writeup (mọi đoạn `code` hoặc ```...``` sẽ được giữ nguyên)..."
-          />
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>{transMeta}</span>
-            <button type="button" className="btn btn-primary btn-sm" onClick={handleTranslate} disabled={translating}>
-              <Languages size={14} />
-              <span>{translating ? 'Đang dịch...' : 'Dịch ngay'}</span>
-            </button>
-          </div>
-          {transOutput && (
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.65rem' }}>
-              <SafeMarkdown content={transOutput} />
-            </div>
-          )}
         </div>
-      </div>
+      )}
     </section>
   );
 }
