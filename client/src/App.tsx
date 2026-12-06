@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  BookOpen,
   Compass,
   FolderInput,
   Globe,
@@ -13,21 +14,36 @@ import { api, isServerGeminiEnabled } from './api';
 import { BrandLogo } from './components/BrandLogo';
 import { CrawlerView } from './components/CrawlerView';
 import { LabsView } from './components/LabsView';
+import { LessonsView } from './components/LessonsView';
 import { LocalImportView } from './components/LocalImportView';
 import { RoadmapView } from './components/RoadmapView';
 import { SettingsDialog, type ThemeChoice } from './components/SettingsDialog';
 import { ToolboxView } from './components/ToolboxView';
+import { LESSONS, LESSON_STORAGE_KEY } from './data/lessons';
 import type { Challenge, CtftimeEvent, LangMode, RoadmapModule, RuntimeMode, SettingsData, TrackId } from './types';
 
-type TabId = 'roadmap' | 'labs' | 'crawler' | 'local' | 'toolbox';
+type TabId = 'roadmap' | 'lessons' | 'labs' | 'crawler' | 'local' | 'toolbox';
 
 const TAB_TITLES: Record<TabId, string> = {
   roadmap: 'Lộ trình học CTF Forensics',
+  lessons: 'Bài học & Giáo trình Forensics',
   labs: 'Phòng Lab & Kho bài tập',
   crawler: 'Kho Tự động & Dịch thuật',
   local: 'Nhập & Soi tệp từ máy',
   toolbox: 'Toolbox & Cheat Sheet',
 };
+
+function readStoredCompletedLessons(): string[] {
+  try {
+    const raw = localStorage.getItem(LESSON_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return Array.from(new Set(parsed.filter((item): item is string => typeof item === 'string')));
+  } catch {
+    return [];
+  }
+}
 
 function readStoredTheme(): ThemeChoice {
   try {
@@ -57,6 +73,12 @@ export function App() {
   const [langMode, setLangMode] = useState<LangMode>('vi');
   const [trackFilter, setTrackFilter] = useState<'all' | TrackId>('all');
   const [selectedLabId, setSelectedLabId] = useState<string>('');
+  const [completedLessonIds, setCompletedLessonIds] = useState<string[]>(readStoredCompletedLessons);
+  const [selectedLessonId, setSelectedLessonId] = useState<string>(() => {
+    const initialDone = new Set(readStoredCompletedLessons());
+    const firstIncomplete = LESSONS.find((l) => !initialDone.has(l.id));
+    return firstIncomplete?.id || LESSONS[0]?.id || '';
+  });
   const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>('vercel-cloud');
   const [serverGeminiEnabled, setServerGeminiEnabled] = useState(false);
 
@@ -130,12 +152,20 @@ export function App() {
   }, [loadAll]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(LESSON_STORAGE_KEY, JSON.stringify(completedLessonIds));
+    } catch {}
+  }, [completedLessonIds]);
+
+  useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'color-scheme') {
         const next: ThemeChoice = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'system';
         setTheme(next);
         const meta = document.querySelector('meta[name="color-scheme"]');
         if (meta) meta.setAttribute('content', next === 'system' ? 'light dark' : next);
+      } else if (e.key === LESSON_STORAGE_KEY) {
+        setCompletedLessonIds(readStoredCompletedLessons());
       }
     };
     window.addEventListener('storage', onStorage);
@@ -179,6 +209,27 @@ export function App() {
     setChallenges((prev) => prev.filter((c) => c.id !== id));
     api.roadmap().then(setModules).catch(() => {});
   };
+
+  const lessonProgressPct = useMemo(() => {
+    return LESSONS.length > 0 ? Math.round((completedLessonIds.length / LESSONS.length) * 100) : 0;
+  }, [completedLessonIds.length]);
+
+  const toggleLessonCompleted = useCallback((lessonId: string) => {
+    setCompletedLessonIds((prev) =>
+      prev.includes(lessonId) ? prev.filter((id) => id !== lessonId) : [...prev, lessonId]
+    );
+  }, []);
+
+  const markLessonCompleted = useCallback((lessonId: string) => {
+    setCompletedLessonIds((prev) => (prev.includes(lessonId) ? prev : [...prev, lessonId]));
+  }, []);
+
+  const openLessonInCourse = useCallback((lessonId: string) => {
+    setSelectedLessonId(lessonId);
+    setActiveTab('lessons');
+    setDrawerOpen(false);
+    window.scrollTo(0, 0);
+  }, []);
 
   const openChallengeInLabs = (track: 'all' | TrackId, challengeId?: string) => {
     setTrackFilter(track);
@@ -230,9 +281,24 @@ export function App() {
             >
               <span className="nav-item-main">
                 <Compass size={17} />
-                <span>Lộ trình học</span>
+                <span>Lộ trình</span>
               </span>
               <span className="nav-pill">5</span>
+            </button>
+
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={activeTab === 'lessons' ? 'page' : undefined}
+              onClick={() => selectTab('lessons')}
+            >
+              <span className="nav-item-main">
+                <BookOpen size={17} />
+                <span>Bài học</span>
+              </span>
+              <span className="nav-pill tabular">
+                {completedLessonIds.length}/{LESSONS.length}
+              </span>
             </button>
 
             <button
@@ -269,7 +335,7 @@ export function App() {
             >
               <span className="nav-item-main">
                 <FolderInput size={17} />
-                <span>Tệp của bạn</span>
+                <span>Nhập từ máy</span>
               </span>
             </button>
 
@@ -290,10 +356,36 @@ export function App() {
         <div className="sidebar-footer">
           <div className="sidebar-progress-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
-              <span style={{ color: 'var(--ink-muted)' }}>Tiến độ cá nhân</span>
-              <strong className="tabular mono">{stats.solved}/{stats.total}</strong>
+              <span style={{ color: 'var(--ink-muted)' }}>Bài học</span>
+              <strong className="tabular mono">
+                {completedLessonIds.length}/{LESSONS.length}
+              </strong>
             </div>
-            <div style={{ height: 6, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
+            <div style={{ height: 5, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${lessonProgressPct}%`,
+                  height: '100%',
+                  background: 'var(--accent)',
+                  transition: 'width 0.25s ease',
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: '0.8rem',
+                marginTop: '0.2rem',
+              }}
+            >
+              <span style={{ color: 'var(--ink-muted)' }}>Phòng Lab</span>
+              <strong className="tabular mono">
+                {stats.solved}/{stats.total}
+              </strong>
+            </div>
+            <div style={{ height: 5, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
               <div
                 style={{
                   width: `${stats.pct}%`,
@@ -384,6 +476,25 @@ export function App() {
               challenges={challenges}
               langMode={langMode}
               autoFeedCount={autoFeedItems.length}
+              completedLessonIds={completedLessonIds}
+              onOpenLesson={openLessonInCourse}
+              onOpenTrackLabs={openChallengeInLabs}
+            />
+          )}
+
+          {activeTab === 'lessons' && (
+            <LessonsView
+              lessons={LESSONS}
+              challenges={challenges}
+              langMode={langMode}
+              selectedLessonId={selectedLessonId}
+              completedLessonIds={completedLessonIds}
+              onSelectLesson={(lessonId) => {
+                setSelectedLessonId(lessonId);
+                window.scrollTo(0, 0);
+              }}
+              onToggleComplete={toggleLessonCompleted}
+              onMarkComplete={markLessonCompleted}
               onOpenTrackLabs={openChallengeInLabs}
             />
           )}

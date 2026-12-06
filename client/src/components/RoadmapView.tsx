@@ -1,38 +1,55 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
   Check,
   CheckCircle2,
   CheckSquare,
+  ChevronRight,
   Copy,
   Cpu,
   FileSearch,
+  FlaskConical,
   HardDrive,
   Image as ImageIcon,
   Network,
   Play,
   Square,
+  Terminal,
 } from 'lucide-react';
-import type { Challenge, LangMode, RoadmapModule, TrackId } from '../types';
+import type { Challenge, Difficulty, LangMode, RoadmapModule, TrackId } from '../types';
+import { LESSONS, getLessonsByTrack, type Lesson } from '../data/lessons';
 import { ForensicRadarDecor } from './BrandLogo';
-import { SafeMarkdown } from './SafeMarkdown';
+import '../styles/roadmap.css';
 
-interface RoadmapViewProps {
+export interface RoadmapViewProps {
   modules: RoadmapModule[];
   challenges: Challenge[];
   langMode: LangMode;
   autoFeedCount: number;
+  completedLessonIds: string[];
+  onOpenLesson: (lessonId: string) => void;
   onOpenTrackLabs: (track: 'all' | TrackId, challengeId?: string) => void;
 }
 
-const CHECKLIST_STORAGE_KEY = 'tracelab-roadmap-checks';
+type StageFilter = 'all' | 'incomplete';
+type StageState = 'upcoming' | 'in-progress' | 'complete';
 
-const SHORT_TRACK: Record<TrackId, string> = {
-  triage: 'Triage & Magic',
-  'file-stego': 'File & Stego',
-  network: 'Network PCAP',
-  disk: 'Disk & Git',
-  'memory-logs': 'Memory & Logs',
+const CHECKLIST_STORAGE_KEY = 'tracelab-roadmap-checks';
+const MAX_VISIBLE_LABS = 4;
+
+const MINIMAP_LABEL: Record<TrackId, { vi: string; en: string }> = {
+  triage: { vi: 'Triage', en: 'Triage' },
+  'file-stego': { vi: 'Stego', en: 'Stego' },
+  network: { vi: 'Network', en: 'Network' },
+  disk: { vi: 'Disk', en: 'Disk' },
+  'memory-logs': { vi: 'Memory & Logs', en: 'Memory & Logs' },
+};
+
+const DIFF_ORDER: Record<Difficulty, number> = {
+  easy: 0,
+  medium: 1,
+  hard: 2,
 };
 
 function TrackIcon({ track }: { track: TrackId }) {
@@ -43,44 +60,39 @@ function TrackIcon({ track }: { track: TrackId }) {
   return <Cpu size={17} />;
 }
 
-function ProgressRing({ percent }: { percent: number }) {
-  const r = 29;
-  const circ = 2 * Math.PI * r;
-  const offset = circ - (Math.min(100, Math.max(0, percent)) / 100) * circ;
-  return (
-    <svg width="76" height="76" viewBox="0 0 76 76" aria-label={`Hoàn thành ${percent}%`}>
-      <defs>
-        <linearGradient id="tl-ring-grad" x1="0" y1="0" x2="76" y2="76" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#2563EB" />
-          <stop offset="100%" stopColor="#10B981" />
-        </linearGradient>
-      </defs>
-      <circle cx="38" cy="38" r={r} fill="none" stroke="var(--bg-subtle)" strokeWidth="6" />
-      <circle
-        cx="38"
-        cy="38"
-        r={r}
-        fill="none"
-        stroke="url(#tl-ring-grad)"
-        strokeWidth="6"
-        strokeLinecap="round"
-        strokeDasharray={circ}
-        strokeDashoffset={offset}
-        transform="rotate(-90 38 38)"
-      />
-      <text
-        x="38"
-        y="43"
-        textAnchor="middle"
-        fontSize="14"
-        fontWeight="700"
-        fill="var(--ink-primary)"
-        style={{ fontFamily: 'var(--font-mono)' }}
-      >
-        {percent}%
-      </text>
-    </svg>
-  );
+function formatDifficulty(diff: Difficulty, langMode: LangMode): string {
+  if (langMode === 'en') {
+    if (diff === 'easy') return 'Easy';
+    if (diff === 'medium') return 'Med';
+    return 'Hard';
+  }
+  if (diff === 'easy') return 'Dễ';
+  if (diff === 'medium') return 'TB';
+  return 'Khó';
+}
+
+function getLessonTitle(lesson: Lesson, langMode: LangMode): string {
+  return langMode === 'en' ? lesson.title_en : lesson.title_vi;
+}
+
+function prioritizeTrackChallenges(trackChallenges: Challenge[]): Challenge[] {
+  return [...trackChallenges].sort((a, b) => {
+    const aIsLab = a.source_type === 'lab' ? 0 : 1;
+    const bIsLab = b.source_type === 'lab' ? 0 : 1;
+    if (aIsLab !== bIsLab) return aIsLab - bIsLab;
+
+    const aStarter = a.is_starter ? 0 : 1;
+    const bStarter = b.is_starter ? 0 : 1;
+    if (aStarter !== bStarter) return aStarter - bStarter;
+
+    const aDiff = DIFF_ORDER[a.difficulty] ?? 1;
+    const bDiff = DIFF_ORDER[b.difficulty] ?? 1;
+    if (aDiff !== bDiff) return aDiff - bDiff;
+
+    const aIconic = a.is_iconic ? 0 : 1;
+    const bIconic = b.is_iconic ? 0 : 1;
+    return aIconic - bIconic;
+  });
 }
 
 export function RoadmapView({
@@ -88,9 +100,12 @@ export function RoadmapView({
   challenges,
   langMode,
   autoFeedCount,
+  completedLessonIds,
+  onOpenLesson,
   onOpenTrackLabs,
 }: RoadmapViewProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [stageFilter, setStageFilter] = useState<StageFilter>('all');
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>(() => {
     try {
       return JSON.parse(localStorage.getItem(CHECKLIST_STORAGE_KEY) || '{}');
@@ -98,13 +113,133 @@ export function RoadmapView({
       return {};
     }
   });
-  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
   useEffect(() => {
     try {
       localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(checkedIds));
-    } catch {}
+    } catch {
+      // ignore storage quota errors
+    }
   }, [checkedIds]);
+
+  const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds]);
+
+  const orderedLessons = useMemo(
+    () =>
+      [...LESSONS].sort(
+        (a, b) => a.stageNumber - b.stageNumber || a.orderInStage - b.orderInStage,
+      ),
+    [],
+  );
+
+  const summary = useMemo(() => {
+    const totalLessons = orderedLessons.length;
+    const completedLessons = orderedLessons.filter((l) => completedSet.has(l.id)).length;
+    const lessonsPct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+
+    const totalChallenges = challenges.length;
+    const solvedChallenges = challenges.filter((c) => c.solved).length;
+    const labsPct = totalChallenges > 0 ? Math.round((solvedChallenges / totalChallenges) * 100) : 0;
+    const handsOnLabsCount = challenges.filter((c) => c.source_type === 'lab').length;
+    const iconicCount = challenges.filter((c) => c.is_iconic).length;
+
+    const nextLesson =
+      orderedLessons.find((l) => !completedSet.has(l.id)) || orderedLessons[0] || null;
+    const allLessonsCompleted = totalLessons > 0 && completedLessons === totalLessons;
+
+    const nextLab =
+      challenges.find((c) => !c.solved && c.source_type === 'lab' && c.difficulty === 'easy') ||
+      challenges.find((c) => !c.solved && c.source_type === 'lab') ||
+      challenges.find((c) => !c.solved) ||
+      challenges[0] ||
+      null;
+
+    return {
+      totalLessons,
+      completedLessons,
+      lessonsPct,
+      totalChallenges,
+      solvedChallenges,
+      labsPct,
+      handsOnLabsCount,
+      iconicCount,
+      nextLesson,
+      allLessonsCompleted,
+      nextLab,
+    };
+  }, [orderedLessons, completedSet, challenges]);
+
+  const stageEntries = useMemo(() => {
+    const sortedModules = [...modules].sort((a, b) => a.order_index - b.order_index);
+    return sortedModules.map((mod) => {
+      const stageLessons = [...getLessonsByTrack(mod.track)].sort(
+        (a, b) => a.orderInStage - b.orderInStage,
+      );
+      const lessonsDone = stageLessons.filter((l) => completedSet.has(l.id)).length;
+
+      const trackChallenges = prioritizeTrackChallenges(
+        challenges.filter((c) => c.track === mod.track),
+      );
+      const labsSolved = trackChallenges.filter((c) => c.solved).length;
+      const labsTotal = trackChallenges.length;
+      const handsOnOnly = trackChallenges.filter((c) => c.source_type === 'lab');
+      const visibleCount = Math.min(
+        Math.max(handsOnOnly.length, MAX_VISIBLE_LABS),
+        5,
+        trackChallenges.length,
+      );
+      const visibleLabs = trackChallenges.slice(0, visibleCount);
+      const remainingCount = Math.max(0, trackChallenges.length - visibleLabs.length);
+
+      const allLessonsDone = stageLessons.length > 0 && lessonsDone === stageLessons.length;
+      const allLabsDone = labsTotal > 0 ? labsSolved === labsTotal : true;
+      const hasAnyProgress = lessonsDone > 0 || labsSolved > 0;
+
+      let state: StageState = 'upcoming';
+      if (allLessonsDone && allLabsDone) {
+        state = 'complete';
+      } else if (hasAnyProgress) {
+        state = 'in-progress';
+      }
+
+      return {
+        mod,
+        stageLessons,
+        lessonsDone,
+        trackChallenges,
+        visibleLabs,
+        remainingCount,
+        labsSolved,
+        labsTotal,
+        state,
+      };
+    });
+  }, [modules, challenges, completedSet]);
+
+  const visibleStages = useMemo(() => {
+    if (stageFilter === 'incomplete') {
+      return stageEntries.filter((entry) => entry.state !== 'complete');
+    }
+    return stageEntries;
+  }, [stageEntries, stageFilter]);
+
+  const scrollToStage = (track: TrackId) => {
+    const scrollNow = () => {
+      const el = document.getElementById(`stage-${track}`);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const isHiddenByFilter =
+      stageFilter === 'incomplete' &&
+      !visibleStages.some((entry) => entry.mod.track === track);
+
+    if (isHiddenByFilter) {
+      setStageFilter('all');
+      requestAnimationFrame(() => requestAnimationFrame(scrollNow));
+    } else {
+      scrollNow();
+    }
+  };
 
   const toggleCheck = (id: string) => {
     setCheckedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -114,266 +249,528 @@ export function RoadmapView({
     try {
       await navigator.clipboard.writeText(cmd);
       setCopiedCmd(cmd);
-      setTimeout(() => setCopiedCmd(null), 1500);
-    } catch {}
+      window.setTimeout(() => {
+        setCopiedCmd((curr) => (curr === cmd ? null : curr));
+      }, 1500);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
-  const summary = useMemo(() => {
-    const total = challenges.length;
-    const solved = challenges.filter((c) => c.solved).length;
-    const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
-    const labsCount = challenges.filter((c) => c.source_type === 'lab').length;
-    const iconicCount = challenges.filter((c) => c.is_iconic).length;
-    const nextStarter =
-      challenges.find((c) => !c.solved && c.source_type === 'lab' && c.difficulty === 'easy') ||
-      challenges.find((c) => !c.solved && c.source_type === 'lab') ||
-      challenges[0] ||
-      null;
-    return { total, solved, pct, labsCount, iconicCount, nextStarter };
-  }, [challenges]);
-
-  const activeModule = modules[activeIndex] || modules[0] || null;
-  const stageChallenges = useMemo(() => {
-    if (!activeModule) return [];
-    return challenges.filter((c) => c.track === activeModule.track);
-  }, [challenges, activeModule]);
+  const isEn = langMode === 'en';
 
   return (
-    <section aria-labelledby="roadmap-heading">
-      {/* Clean Blueprint Hero Banner */}
-      <div className="hero-banner">
+    <section className="rm-page" aria-labelledby="roadmap-heading">
+      {/* 1. Compact Overview Hero Header */}
+      <header className="rm-hero">
         <ForensicRadarDecor />
-        <div className="hero-copy">
-          <h2 id="roadmap-heading">Lộ trình Điều tra Số (CTF Forensics)</h2>
-          <p>
-            Học bài bản theo 5 chặng từ đọc Magic Bytes, Steganography, phân tích PCAP đến Disk &amp; Memory Forensics — thực hành trực tiếp trên 15 file chứng cứ thật.
+        <div className="rm-hero-copy">
+          <span className="rm-hero-eyebrow">
+            {isEn
+              ? `5 STAGES · ${summary.totalLessons} LESSONS · ${summary.handsOnLabsCount} HANDS-ON LABS`
+              : `5 CHẶNG · ${summary.totalLessons} BÀI HỌC · ${summary.handsOnLabsCount} LAB FILE THẬT`}
+          </span>
+          <h2 id="roadmap-heading" className="rm-hero-title">
+            {isEn
+              ? 'CTF Forensics Learning & Practice Roadmap'
+              : 'Lộ trình Học & Thực hành CTF Forensics'}
+          </h2>
+          <p className="rm-hero-desc">
+            {isEn ? (
+              <>
+                Follow a clear 2-step flow:{' '}
+                <span className="rm-hero-flow-strong">
+                  Learn Theory → Practice Real Evidence Labs → Solve Iconic Cases
+                </span>{' '}
+                across all 5 stages at a glance.
+              </>
+            ) : (
+              <>
+                Đi theo mạch 2 bước rõ ràng:{' '}
+                <span className="rm-hero-flow-strong">
+                  Học lý thuyết → Thực hành Lab file thật → Giải bài kinh điển
+                </span>{' '}
+                — quan sát trọn vẹn 5 chặng ngay trên một màn hình.
+              </>
+            )}
           </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
-            {summary.nextStarter && (
+
+          <div className="rm-hero-actions">
+            {summary.nextLesson && (
               <button
                 type="button"
-                className="btn btn-primary"
-                onClick={() => onOpenTrackLabs(summary.nextStarter!.track, summary.nextStarter!.id)}
+                className="btn btn-primary rm-cta-primary"
+                onClick={() => onOpenLesson(summary.nextLesson!.id)}
               >
-                <Play size={15} />
-                <span>
-                  Bắt đầu: {langMode === 'en' ? summary.nextStarter.title_en : summary.nextStarter.title_vi}
+                <BookOpen size={15} />
+                <span className="rm-cta-text">
+                  {isEn
+                    ? `${summary.allLessonsCompleted ? 'Review' : 'Continue'}: ${getLessonTitle(summary.nextLesson, langMode)}`
+                    : `${summary.allLessonsCompleted ? 'Ôn lại' : 'Tiếp tục học'}: ${getLessonTitle(summary.nextLesson, langMode)}`}
                 </span>
               </button>
             )}
-            <button type="button" className="btn" onClick={() => onOpenTrackLabs('all')}>
-              <span>Xem toàn bộ {summary.total} bài</span>
-              <ArrowRight size={15} />
-            </button>
-          </div>
-        </div>
-
-        <div className="hero-stats-box">
-          <ProgressRing percent={summary.pct} />
-          <div className="hero-stat-list">
-            <div className="hero-stat-row">
-              <span>Lab file thật</span>
-              <strong>{summary.labsCount}</strong>
-            </div>
-            <div className="hero-stat-row">
-              <span>Bài kinh điển</span>
-              <strong>{summary.iconicCount}</strong>
-            </div>
-            <div className="hero-stat-row">
-              <span>Tự động crawl</span>
-              <strong>+{autoFeedCount}</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 5-Stage Interactive Stepper */}
-      <div className="stage-stepper" role="tablist" aria-label="5 chặng lộ trình Forensics">
-        {modules.map((mod, idx) => {
-          const isSelected = idx === activeIndex;
-          const pct = mod.stats.total > 0 ? Math.round((mod.stats.solved / mod.stats.total) * 100) : 0;
-          return (
             <button
-              key={mod.id}
               type="button"
-              role="tab"
-              aria-selected={isSelected}
-              className="stage-step-btn"
-              onClick={() => setActiveIndex(idx)}
+              className="btn"
+              onClick={() =>
+                summary.nextLab
+                  ? onOpenTrackLabs(summary.nextLab.track, summary.nextLab.id)
+                  : onOpenTrackLabs('all')
+              }
             >
-              <div className="stage-step-top">
-                <div className="track-icon-box" data-track={mod.track}>
-                  <TrackIcon track={mod.track} />
-                </div>
-                <span className="mono tabular" style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                  {mod.stats.solved}/{mod.stats.total}
-                </span>
-              </div>
-              <div>
-                <div className="mono" style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
-                  Chặng 0{mod.order_index}
-                </div>
-                <strong style={{ fontSize: '0.88rem' }}>{SHORT_TRACK[mod.track]}</strong>
-              </div>
-              <div style={{ height: 4, borderRadius: 999, background: 'var(--bg-subtle)', overflow: 'hidden' }}>
-                <div style={{ width: `${pct}%`, height: '100%', background: 'var(--solved)' }} />
-              </div>
+              <Play size={14} />
+              <span>{isEn ? 'Next Practice Lab' : 'Thực hành Lab tiếp theo'}</span>
             </button>
-          );
-        })}
-      </div>
+          </div>
+        </div>
 
-      {/* Focused Single-Stage Workspace */}
-      {activeModule && (
-        <div className="stage-workspace">
-          {/* Left Column: Theory + Commands */}
-          <div className="panel" style={{ display: 'grid', gap: '1rem' }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: '0.35rem' }}>
-                <span className="badge badge-track mono">Chặng 0{activeModule.order_index}</span>
-                <span className="badge">
-                  {activeModule.stats.solved}/{activeModule.stats.total} bài hoàn thành
-                </span>
-              </div>
-              <h3 style={{ margin: '0 0 0.35rem', fontSize: '1.2rem' }}>
-                {langMode === 'en' ? activeModule.title_en : activeModule.title_vi}
-              </h3>
-              <p style={{ margin: 0, color: 'var(--ink-muted)', maxWidth: '64ch' }}>
-                {langMode === 'en' ? activeModule.summary_en : activeModule.summary_vi}
-              </p>
+        {/* Dual Progress Metrics Side-by-Side */}
+        <div className="rm-metrics-pair" aria-label={isEn ? 'Overall progress' : 'Tiến độ tổng quan'}>
+          <div className="rm-metric-card">
+            <div className="rm-metric-head">
+              <span className="rm-metric-label rm-metric-label-lessons">
+                <BookOpen size={14} />
+                <span>{isEn ? 'Lessons (Theory)' : 'Bài học (Lý thuyết)'}</span>
+              </span>
+              <span className="rm-metric-pct tabular">{summary.lessonsPct}%</span>
             </div>
-
-            <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.9rem' }}>
-              {langMode === 'bilingual' ? (
-                <div style={{ display: 'grid', gap: '1rem' }}>
-                  <div>
-                    <div className="badge" style={{ marginBottom: 6 }}>Tiếng Việt</div>
-                    <SafeMarkdown content={activeModule.theory_vi} />
-                  </div>
-                  <div>
-                    <div className="badge" style={{ marginBottom: 6 }}>English</div>
-                    <SafeMarkdown content={activeModule.theory_en} />
-                  </div>
-                </div>
-              ) : (
-                <SafeMarkdown content={langMode === 'en' ? activeModule.theory_en : activeModule.theory_vi} />
-              )}
+            <div className="rm-metric-value tabular">
+              {summary.completedLessons} / {summary.totalLessons}{' '}
+              <small>{isEn ? 'lessons' : 'bài'}</small>
             </div>
-
-            <details className="forensic-details">
-              <summary>Lệnh CLI cốt lõi của chặng ({activeModule.commands.length} lệnh)</summary>
-              <div className="details-body" style={{ display: 'grid', gap: '0.5rem' }}>
-                {activeModule.commands.map((c) => (
-                  <div
-                    key={c.cmd}
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      padding: '0.5rem 0.65rem',
-                      background: 'var(--bg-code)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                    }}
-                  >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>{c.label}</div>
-                      <code style={{ fontSize: '0.84rem', wordBreak: 'break-all' }}>{c.cmd}</code>
-                    </div>
-                    <button type="button" className="btn btn-sm" onClick={() => copyCmd(c.cmd)}>
-                      {copiedCmd === c.cmd ? <Check size={13} /> : <Copy size={13} />}
-                      <span>{copiedCmd === c.cmd ? 'Đã chép' : 'Chép'}</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </details>
+            <div
+              className="rm-progress-track"
+              role="progressbar"
+              aria-label={isEn ? 'Lesson completion' : 'Tiến độ bài học'}
+              aria-valuenow={summary.lessonsPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className="rm-progress-fill rm-progress-fill-lessons"
+                style={{ width: `${summary.lessonsPct}%` }}
+              />
+            </div>
+            <div className="rm-metric-sub">
+              {isEn ? '3 structured lessons per stage' : '3 bài dạy cô đọng mỗi chặng'}
+            </div>
           </div>
 
-          {/* Right Column: Stage Challenges + Checklist */}
-          <div style={{ display: 'grid', gap: '1rem' }}>
-            <div className="panel" style={{ display: 'grid', gap: '0.7rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                <h4 style={{ margin: 0, fontSize: '1rem' }}>Bài tập thực hành ({stageChallenges.length})</h4>
+          <div className="rm-metric-card">
+            <div className="rm-metric-head">
+              <span className="rm-metric-label rm-metric-label-labs">
+                <FlaskConical size={14} />
+                <span>{isEn ? 'Practice Labs' : 'Phòng Lab (Thực hành)'}</span>
+              </span>
+              <span className="rm-metric-pct tabular">{summary.labsPct}%</span>
+            </div>
+            <div className="rm-metric-value tabular">
+              {summary.solvedChallenges} / {summary.totalChallenges}{' '}
+              <small>{isEn ? 'cases' : 'bài'}</small>
+            </div>
+            <div
+              className="rm-progress-track"
+              role="progressbar"
+              aria-label={isEn ? 'Lab completion' : 'Tiến độ phòng Lab'}
+              aria-valuenow={summary.labsPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+            >
+              <div
+                className="rm-progress-fill rm-progress-fill-labs"
+                style={{ width: `${summary.labsPct}%` }}
+              />
+            </div>
+            <div className="rm-metric-sub">
+              {autoFeedCount > 0
+                ? isEn
+                  ? `${summary.handsOnLabsCount} real files · +${autoFeedCount} crawled`
+                  : `${summary.handsOnLabsCount} file thật · +${autoFeedCount} crawl`
+                : isEn
+                  ? `${summary.handsOnLabsCount} real files · ${summary.iconicCount} iconic`
+                  : `${summary.handsOnLabsCount} file thật · ${summary.iconicCount} kinh điển`}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* 2. Compact Visual Mini-Map Strip (Quick Jump + Filter Toggle) */}
+      <div className="rm-minimap-bar">
+        <nav
+          className="rm-minimap-nav"
+          aria-label={isEn ? 'Quick jump across 5 stages' : 'Chuyển nhanh tới 5 chặng'}
+        >
+          {stageEntries.map((entry, idx) => {
+            const num = String(entry.mod.order_index).padStart(2, '0');
+            const label = isEn
+              ? MINIMAP_LABEL[entry.mod.track].en
+              : MINIMAP_LABEL[entry.mod.track].vi;
+            const isLast = idx === stageEntries.length - 1;
+
+            return (
+              <div key={entry.mod.id} className="rm-minimap-step">
                 <button
                   type="button"
-                  className="btn btn-sm"
-                  onClick={() => onOpenTrackLabs(activeModule.track)}
+                  className="rm-minimap-pill"
+                  data-state={entry.state}
+                  onClick={() => scrollToStage(entry.mod.track)}
+                  title={`${num} ${label} — ${entry.lessonsDone}/${entry.stageLessons.length} · ${entry.labsSolved}/${entry.labsTotal}`}
                 >
-                  <span>Mở tất cả</span>
-                  <ArrowRight size={13} />
+                  {entry.state === 'complete' ? (
+                    <CheckCircle2 size={13} aria-hidden="true" />
+                  ) : (
+                    <span
+                      className="rm-minimap-dot"
+                      data-track={entry.mod.track}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="rm-minimap-num">{num}</span>
+                  <span>{label}</span>
                 </button>
+                {!isLast && (
+                  <span
+                    className="rm-minimap-connector"
+                    data-done={entry.state === 'complete'}
+                    aria-hidden="true"
+                  />
+                )}
               </div>
+            );
+          })}
+        </nav>
 
-              <div style={{ display: 'grid', gap: '0.42rem' }}>
-                {stageChallenges.map((ch) => (
-                  <button
-                    key={ch.id}
-                    type="button"
-                    className="challenge-row"
-                    onClick={() => onOpenTrackLabs(activeModule.track, ch.id)}
-                  >
-                    <div className="row-title">
-                      {ch.solved ? (
-                        <CheckCircle2 size={15} style={{ color: 'var(--solved)', flexShrink: 0 }} />
-                      ) : (
-                        <span className="track-dot" data-track={ch.track} />
-                      )}
-                      <span>{langMode === 'en' ? ch.title_en : ch.title_vi}</span>
-                    </div>
-                    <div className="row-meta">
-                      <span>{ch.difficulty}</span>
-                      <span>·</span>
-                      <span>
-                        {ch.source_type === 'lab'
-                          ? 'File Lab'
-                          : ch.auto_crawled
-                            ? 'Tự động crawl'
-                            : 'Kinh điển'}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="panel" style={{ display: 'grid', gap: '0.5rem' }}>
-              <h4 style={{ margin: 0, fontSize: '1rem' }}>Checklist kỹ năng cần đạt</h4>
-              {activeModule.checklist.map((chk) => {
-                const isDone = Boolean(checkedIds[chk.id]);
-                return (
-                  <button
-                    key={chk.id}
-                    type="button"
-                    onClick={() => toggleCheck(chk.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'flex-start',
-                      gap: '0.55rem',
-                      textAlign: 'left',
-                      background: 'transparent',
-                      border: 'none',
-                      padding: '0.3rem 0',
-                      cursor: 'pointer',
-                      color: isDone ? 'var(--solved)' : 'var(--ink-primary)',
-                    }}
-                  >
-                    {isDone ? (
-                      <CheckSquare size={17} style={{ flexShrink: 0, marginTop: 2 }} />
-                    ) : (
-                      <Square size={17} style={{ flexShrink: 0, marginTop: 2 }} />
-                    )}
-                    <span style={{ textDecoration: isDone ? 'line-through' : 'none', fontSize: '0.9rem' }}>
-                      {langMode === 'en' ? chk.en : chk.vi}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+        <div className="rm-filter-wrap">
+          <div className="seg-group" role="group" aria-label={isEn ? 'Filter stages' : 'Lọc chặng'}>
+            <button
+              type="button"
+              className="seg-btn"
+              aria-pressed={stageFilter === 'all'}
+              onClick={() => setStageFilter('all')}
+            >
+              {isEn ? `All ${stageEntries.length} stages` : `Tất cả ${stageEntries.length} chặng`}
+            </button>
+            <button
+              type="button"
+              className="seg-btn"
+              aria-pressed={stageFilter === 'incomplete'}
+              onClick={() => setStageFilter('incomplete')}
+            >
+              {isEn ? 'Incomplete' : 'Chưa hoàn thành'}
+            </button>
           </div>
         </div>
+      </div>
+
+      {/* 3. Full Visual Connected Roadmap Tree (All 5 Stages Visible at Once) */}
+      {visibleStages.length === 0 ? (
+        <div className="rm-empty-card">
+          <CheckCircle2 size={28} style={{ color: 'var(--solved)' }} />
+          <h3>
+            {isEn ? 'All 5 stages completed!' : 'Bạn đã hoàn thành toàn bộ 5 chặng!'}
+          </h3>
+          <p>
+            {isEn
+              ? 'Every lesson and lab across the TraceLab roadmap is done. Switch back to view all stages for review.'
+              : 'Tất cả bài học lý thuyết và phòng Lab trên lộ trình TraceLab đều đã hoàn tất. Bạn có thể mở lại toàn bộ 5 chặng để ôn tập.'}
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setStageFilter('all')}
+          >
+            {isEn ? 'Show all 5 stages' : 'Hiển thị tất cả 5 chặng'}
+          </button>
+        </div>
+      ) : (
+        <ol className="rm-timeline">
+          {visibleStages.map((entry, idx) => {
+            const {
+              mod,
+              stageLessons,
+              lessonsDone,
+              visibleLabs,
+              remainingCount,
+              labsSolved,
+              labsTotal,
+              state,
+            } = entry;
+            const stageNum = String(mod.order_index).padStart(2, '0');
+            const isLast = idx === visibleStages.length - 1;
+            const checkedInStage = mod.checklist.filter((c) => Boolean(checkedIds[c.id])).length;
+
+            return (
+              <li
+                key={mod.id}
+                id={`stage-${mod.track}`}
+                className="rm-stage-row"
+                data-track={mod.track}
+              >
+                {/* Vertical Timeline Spine & Milestone Node */}
+                <div className="rm-spine-col" aria-hidden="true">
+                  <div className="rm-milestone-node" data-state={state}>
+                    {state === 'complete' ? <Check size={17} strokeWidth={2.75} /> : stageNum}
+                  </div>
+                  {!isLast && <div className="rm-spine-rail" data-state={state} />}
+                </div>
+
+                {/* Stage Card */}
+                <article className="rm-stage-card" data-state={state}>
+                  {/* Stage Header */}
+                  <div className="rm-stage-head">
+                    <div className="rm-stage-ident">
+                      <div className="track-icon-box" data-track={mod.track}>
+                        <TrackIcon track={mod.track} />
+                      </div>
+                      <div className="rm-stage-titles">
+                        <span className="rm-stage-kicker">
+                          {isEn ? `Stage ${stageNum}` : `Chặng ${stageNum}`}
+                        </span>
+                        <h3 className="rm-stage-title">
+                          {isEn ? mod.title_en : mod.title_vi}
+                        </h3>
+                        <p className="rm-stage-goal">
+                          {isEn ? mod.summary_en : mod.summary_vi}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className="rm-stage-progress-pill tabular"
+                      data-complete={state === 'complete'}
+                    >
+                      {state === 'complete' && <CheckCircle2 size={14} aria-hidden="true" />}
+                      <span>
+                        {isEn
+                          ? `Lessons ${lessonsDone}/${stageLessons.length} · Labs ${labsSolved}/${labsTotal}`
+                          : `Bài học ${lessonsDone}/${stageLessons.length} · Lab ${labsSolved}/${labsTotal}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Clear 2-Lane Visual Flow: 1. Học lý thuyết -> 2. Thực hành Lab */}
+                  <div className="rm-lanes">
+                    {/* Left Lane: 1. Học lý thuyết */}
+                    <div className="rm-lane rm-lane-lessons">
+                      <div className="rm-lane-head">
+                        <span className="rm-lane-title">
+                          <span className="rm-lane-step-badge">1</span>
+                          <span>{isEn ? 'Learn Theory' : 'Học lý thuyết'}</span>
+                        </span>
+                        <span className="rm-lane-count tabular">
+                          {lessonsDone}/{stageLessons.length}
+                        </span>
+                      </div>
+
+                      <div className="rm-lane-list">
+                        {stageLessons.map((lesson) => {
+                          const isDone = completedSet.has(lesson.id);
+                          const stepCode = `${lesson.stageNumber}.${lesson.orderInStage}`;
+                          return (
+                            <button
+                              key={lesson.id}
+                              type="button"
+                              className="rm-node-btn"
+                              data-done={isDone}
+                              onClick={() => onOpenLesson(lesson.id)}
+                            >
+                              <span className="rm-node-main">
+                                {isDone ? (
+                                  <CheckCircle2
+                                    size={16}
+                                    className="rm-node-status-done"
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <span className="rm-node-status-ring" aria-hidden="true" />
+                                )}
+                                <span className="rm-lesson-code">{stepCode}</span>
+                                <span className="rm-node-title">
+                                  {getLessonTitle(lesson, langMode)}
+                                </span>
+                              </span>
+                              <span className="rm-node-right">
+                                <span className="rm-duration-pill tabular">
+                                  ~{lesson.durationMin}
+                                  {isEn ? 'm' : 'p'}
+                                </span>
+                                <ChevronRight
+                                  size={14}
+                                  className="rm-node-chevron"
+                                  aria-hidden="true"
+                                />
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Flow Connector Arrow */}
+                    <div className="rm-lane-bridge" aria-hidden="true">
+                      <span className="rm-bridge-circle">
+                        <ArrowRight size={14} />
+                      </span>
+                    </div>
+
+                    {/* Right Lane: 2. Thực hành Lab */}
+                    <div className="rm-lane rm-lane-labs">
+                      <div className="rm-lane-head">
+                        <span className="rm-lane-title">
+                          <span className="rm-lane-step-badge">2</span>
+                          <span>{isEn ? 'Practice Labs' : 'Thực hành Lab'}</span>
+                        </span>
+                        <span className="rm-lane-count tabular">
+                          {labsSolved}/{labsTotal}
+                        </span>
+                      </div>
+
+                      <div className="rm-lane-list">
+                        {visibleLabs.map((lab) => (
+                          <button
+                            key={lab.id}
+                            type="button"
+                            className="rm-node-btn"
+                            data-done={lab.solved}
+                            onClick={() => onOpenTrackLabs(mod.track, lab.id)}
+                          >
+                            <span className="rm-node-main">
+                              {lab.solved ? (
+                                <CheckCircle2
+                                  size={16}
+                                  className="rm-node-status-done"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <span className="rm-node-status-ring" aria-hidden="true" />
+                              )}
+                              <span className="rm-node-title">
+                                {isEn ? lab.title_en : lab.title_vi}
+                              </span>
+                            </span>
+                            <span className="rm-node-right">
+                              <span className="rm-diff-chip">
+                                <span
+                                  className="rm-diff-dot"
+                                  data-diff={lab.difficulty}
+                                  aria-hidden="true"
+                                />
+                                <span>{formatDifficulty(lab.difficulty, langMode)}</span>
+                              </span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        className="rm-lane-more-btn"
+                        onClick={() => onOpenTrackLabs(mod.track)}
+                      >
+                        <span>
+                          {remainingCount > 0
+                            ? isEn
+                              ? `+${remainingCount} more iconic cases`
+                              : `+${remainingCount} bài kinh điển khác`
+                            : isEn
+                              ? `Open all ${labsTotal} labs in track`
+                              : `Mở toàn bộ ${labsTotal} bài chặng này`}
+                        </span>
+                        <ArrowRight size={13} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Collapsible Quick Commands & Checklist Footer (<details>, no heading inside <summary>) */}
+                  <details className="rm-stage-details">
+                    <summary>
+                      <span className="rm-summary-left">
+                        <ChevronRight size={15} className="rm-summary-chevron" aria-hidden="true" />
+                        <Terminal size={14} aria-hidden="true" />
+                        <span>
+                          {isEn
+                            ? 'Quick CLI Commands & Skill Checklist'
+                            : 'Lệnh CLI nhanh & Checklist kỹ năng'}
+                        </span>
+                      </span>
+                      <span className="rm-summary-meta tabular">
+                        {isEn
+                          ? `${mod.commands.length} cmds · ${checkedInStage}/${mod.checklist.length} skills`
+                          : `${mod.commands.length} lệnh · ${checkedInStage}/${mod.checklist.length} kỹ năng`}
+                      </span>
+                    </summary>
+
+                    <div className="rm-details-body">
+                      {/* Commands Column */}
+                      <div className="rm-details-col">
+                        <span className="rm-details-col-label">
+                          {isEn ? 'Core CLI Commands' : 'Lệnh CLI cốt lõi'}
+                        </span>
+                        {mod.commands.map((c) => {
+                          const isCopied = copiedCmd === c.cmd;
+                          return (
+                            <div key={c.cmd} className="rm-cmd-row">
+                              <div className="rm-cmd-info">
+                                <span className="rm-cmd-label">{c.label}</span>
+                                <code className="rm-cmd-code">{c.cmd}</code>
+                              </div>
+                              <button
+                                type="button"
+                                className="rm-cmd-copy"
+                                onClick={() => copyCmd(c.cmd)}
+                              >
+                                {isCopied ? <Check size={12} /> : <Copy size={12} />}
+                                <span>
+                                  {isCopied
+                                    ? isEn
+                                      ? 'Copied'
+                                      : 'Đã chép'
+                                    : isEn
+                                      ? 'Copy'
+                                      : 'Chép'}
+                                </span>
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Checklist Column */}
+                      <div className="rm-details-col">
+                        <span className="rm-details-col-label">
+                          {isEn ? 'Skill Checklist' : 'Checklist kỹ năng cần đạt'}
+                        </span>
+                        <div>
+                          {mod.checklist.map((chk) => {
+                            const isChecked = Boolean(checkedIds[chk.id]);
+                            return (
+                              <button
+                                key={chk.id}
+                                type="button"
+                                className="rm-check-item"
+                                data-checked={isChecked}
+                                aria-pressed={isChecked}
+                                onClick={() => toggleCheck(chk.id)}
+                              >
+                                {isChecked ? (
+                                  <CheckSquare size={16} className="rm-check-icon" aria-hidden="true" />
+                                ) : (
+                                  <Square size={16} className="rm-check-icon" aria-hidden="true" />
+                                )}
+                                <span>{isEn ? chk.en : chk.vi}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </details>
+                </article>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </section>
   );
