@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   CheckSquare,
+  ChevronLeft,
   ChevronRight,
   Copy,
   Cpu,
@@ -12,8 +13,9 @@ import {
   FlaskConical,
   HardDrive,
   Image as ImageIcon,
+  LayoutGrid,
+  List,
   Network,
-  Play,
   Square,
   Terminal,
 } from 'lucide-react';
@@ -32,18 +34,41 @@ export interface RoadmapViewProps {
   onOpenTrackLabs: (track: 'all' | TrackId, challengeId?: string) => void;
 }
 
-type StageFilter = 'all' | 'incomplete';
+type ViewMode = 'focus' | 'all';
 type StageState = 'upcoming' | 'in-progress' | 'complete';
 
 const CHECKLIST_STORAGE_KEY = 'tracelab-roadmap-checks';
 const MAX_VISIBLE_LABS = 4;
 
-const MINIMAP_LABEL: Record<TrackId, { vi: string; en: string }> = {
-  triage: { vi: 'Triage', en: 'Triage' },
-  'file-stego': { vi: 'Stego', en: 'Stego' },
-  network: { vi: 'Network', en: 'Network' },
-  disk: { vi: 'Disk', en: 'Disk' },
+const STAGE_SHORT_NAME: Record<TrackId, { vi: string; en: string }> = {
+  triage: { vi: 'Triage & Magic', en: 'Triage & Magic' },
+  'file-stego': { vi: 'File & Stego', en: 'File & Stego' },
+  network: { vi: 'Network PCAP', en: 'Network PCAP' },
+  disk: { vi: 'Disk & Git', en: 'Disk & Git' },
   'memory-logs': { vi: 'Memory & Logs', en: 'Memory & Logs' },
+};
+
+const STAGE_GOAL: Record<TrackId, { vi: string; en: string }> = {
+  triage: {
+    vi: 'Xác định định dạng thật, sửa Magic Bytes & đọc metadata EXIF.',
+    en: 'Identify real file types, repair Magic Bytes & read EXIF metadata.',
+  },
+  'file-stego': {
+    vi: 'Tách tệp lồng sau EOF và giải mã dữ liệu ẩn LSB ảnh/WAV.',
+    en: 'Carve files past EOF markers & decode image/WAV LSB payloads.',
+  },
+  network: {
+    vi: 'Lọc PCAP, khôi phục luồng HTTP, DNS tunneling & USB HID.',
+    en: 'Filter PCAPs, rebuild HTTP streams, DNS exfil & USB HID keys.',
+  },
+  disk: {
+    vi: 'Khôi phục tệp đã xóa từ ảnh đĩa & truy vết lịch sử Git.',
+    en: 'Carve deleted files from disk images & trace Git history.',
+  },
+  'memory-logs': {
+    vi: 'Dựng timeline log, soi dump RAM & giải mã payload XOR/Base64.',
+    en: 'Build log timelines, inspect RAM dumps & decode XOR/Base64.',
+  },
 };
 
 const DIFF_ORDER: Record<Difficulty, number> = {
@@ -52,12 +77,42 @@ const DIFF_ORDER: Record<Difficulty, number> = {
   hard: 2,
 };
 
-function TrackIcon({ track }: { track: TrackId }) {
-  if (track === 'triage') return <FileSearch size={17} />;
-  if (track === 'file-stego') return <ImageIcon size={17} />;
-  if (track === 'network') return <Network size={17} />;
-  if (track === 'disk') return <HardDrive size={17} />;
-  return <Cpu size={17} />;
+function stripStagePrefix(raw: string): string {
+  return raw.replace(/^(?:Chặng|Stage)\s*\d+\s*[:\-–]\s*/i, '').trim();
+}
+
+function TrackIcon({ track, size = 16 }: { track: TrackId; size?: number }) {
+  if (track === 'triage') return <FileSearch size={size} />;
+  if (track === 'file-stego') return <ImageIcon size={size} />;
+  if (track === 'network') return <Network size={size} />;
+  if (track === 'disk') return <HardDrive size={size} />;
+  return <Cpu size={size} />;
+}
+
+function StageProgressRing({ pct, complete }: { pct: number; complete: boolean }) {
+  const radius = 12.5;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, pct));
+  const offset = circumference * (1 - clamped / 100);
+
+  return (
+    <span className="rm-ring" data-complete={complete} aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="32" height="32" className="rm-ring-svg">
+        <circle className="rm-ring-track" cx="16" cy="16" r={radius} />
+        <circle
+          className="rm-ring-fill"
+          cx="16"
+          cy="16"
+          r={radius}
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+        />
+      </svg>
+      <span className="rm-ring-label tabular">
+        {complete ? <Check size={12} strokeWidth={3} /> : `${clamped}%`}
+      </span>
+    </span>
+  );
 }
 
 function formatDifficulty(diff: Difficulty, langMode: LangMode): string {
@@ -104,7 +159,8 @@ export function RoadmapView({
   onOpenLesson,
   onOpenTrackLabs,
 }: RoadmapViewProps) {
-  const [stageFilter, setStageFilter] = useState<StageFilter>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>('focus');
+  const [selectedTrack, setSelectedTrack] = useState<TrackId | null>(null);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>(() => {
     try {
@@ -135,37 +191,19 @@ export function RoadmapView({
   const summary = useMemo(() => {
     const totalLessons = orderedLessons.length;
     const completedLessons = orderedLessons.filter((l) => completedSet.has(l.id)).length;
-    const lessonsPct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
-
     const totalChallenges = challenges.length;
     const solvedChallenges = challenges.filter((c) => c.solved).length;
-    const labsPct = totalChallenges > 0 ? Math.round((solvedChallenges / totalChallenges) * 100) : 0;
-    const handsOnLabsCount = challenges.filter((c) => c.source_type === 'lab').length;
-    const iconicCount = challenges.filter((c) => c.is_iconic).length;
-
     const nextLesson =
       orderedLessons.find((l) => !completedSet.has(l.id)) || orderedLessons[0] || null;
     const allLessonsCompleted = totalLessons > 0 && completedLessons === totalLessons;
 
-    const nextLab =
-      challenges.find((c) => !c.solved && c.source_type === 'lab' && c.difficulty === 'easy') ||
-      challenges.find((c) => !c.solved && c.source_type === 'lab') ||
-      challenges.find((c) => !c.solved) ||
-      challenges[0] ||
-      null;
-
     return {
       totalLessons,
       completedLessons,
-      lessonsPct,
       totalChallenges,
       solvedChallenges,
-      labsPct,
-      handsOnLabsCount,
-      iconicCount,
       nextLesson,
       allLessonsCompleted,
-      nextLab,
     };
   }, [orderedLessons, completedSet, challenges]);
 
@@ -182,14 +220,11 @@ export function RoadmapView({
       );
       const labsSolved = trackChallenges.filter((c) => c.solved).length;
       const labsTotal = trackChallenges.length;
-      const handsOnOnly = trackChallenges.filter((c) => c.source_type === 'lab');
-      const visibleCount = Math.min(
-        Math.max(handsOnOnly.length, MAX_VISIBLE_LABS),
-        5,
-        trackChallenges.length,
-      );
-      const visibleLabs = trackChallenges.slice(0, visibleCount);
-      const remainingCount = Math.max(0, trackChallenges.length - visibleLabs.length);
+      const visibleLabs = trackChallenges.slice(0, MAX_VISIBLE_LABS);
+
+      const totalItems = stageLessons.length + labsTotal;
+      const doneItems = lessonsDone + labsSolved;
+      const pct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
 
       const allLessonsDone = stageLessons.length > 0 && lessonsDone === stageLessons.length;
       const allLabsDone = labsTotal > 0 ? labsSolved === labsTotal : true;
@@ -208,36 +243,33 @@ export function RoadmapView({
         lessonsDone,
         trackChallenges,
         visibleLabs,
-        remainingCount,
         labsSolved,
         labsTotal,
+        pct,
         state,
       };
     });
   }, [modules, challenges, completedSet]);
 
-  const visibleStages = useMemo(() => {
-    if (stageFilter === 'incomplete') {
-      return stageEntries.filter((entry) => entry.state !== 'complete');
-    }
-    return stageEntries;
-  }, [stageEntries, stageFilter]);
+  const defaultTrack = useMemo<TrackId | null>(() => {
+    const firstActive = stageEntries.find((e) => e.state !== 'complete');
+    return (firstActive ?? stageEntries[0])?.mod.track ?? null;
+  }, [stageEntries]);
 
-  const scrollToStage = (track: TrackId) => {
-    const scrollNow = () => {
-      const el = document.getElementById(`stage-${track}`);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
+  const activeTrack = selectedTrack ?? defaultTrack;
 
-    const isHiddenByFilter =
-      stageFilter === 'incomplete' &&
-      !visibleStages.some((entry) => entry.mod.track === track);
+  const activeIndex = useMemo(() => {
+    if (!activeTrack) return 0;
+    const idx = stageEntries.findIndex((e) => e.mod.track === activeTrack);
+    return idx >= 0 ? idx : 0;
+  }, [stageEntries, activeTrack]);
 
-    if (isHiddenByFilter) {
-      setStageFilter('all');
-      requestAnimationFrame(() => requestAnimationFrame(scrollNow));
-    } else {
-      scrollNow();
+  const activeStage = stageEntries[activeIndex] ?? null;
+
+  const handleSelectStage = (track: TrackId) => {
+    setSelectedTrack(track);
+    if (viewMode !== 'focus') {
+      setViewMode('focus');
     }
   };
 
@@ -259,519 +291,510 @@ export function RoadmapView({
 
   const isEn = langMode === 'en';
 
+  const ctaLabel = isEn
+    ? summary.allLessonsCompleted
+      ? 'Review Lessons'
+      : summary.completedLessons > 0
+        ? 'Continue Learning'
+        : 'Start Learning'
+    : summary.allLessonsCompleted
+      ? 'Ôn lại bài học'
+      : summary.completedLessons > 0
+        ? 'Học bài tiếp theo'
+        : 'Bắt đầu học';
+
+  const labsPillTitle =
+    autoFeedCount > 0
+      ? isEn
+        ? `${summary.solvedChallenges}/${summary.totalChallenges} solved (+${autoFeedCount} synced)`
+        : `${summary.solvedChallenges}/${summary.totalChallenges} đã giải (+${autoFeedCount} tự động)`
+      : undefined;
+
   return (
     <section className="rm-page" aria-labelledby="roadmap-heading">
-      {/* 1. Compact Overview Hero Header */}
-      <header className="rm-hero">
+      {/* 1. Compact Header Strip */}
+      <header className="rm-header">
         <ForensicRadarDecor />
-        <div className="rm-hero-copy">
-          <span className="rm-hero-eyebrow">
-            {isEn
-              ? `5 STAGES · ${summary.totalLessons} LESSONS · ${summary.handsOnLabsCount} HANDS-ON LABS`
-              : `5 CHẶNG · ${summary.totalLessons} BÀI HỌC · ${summary.handsOnLabsCount} LAB FILE THẬT`}
-          </span>
-          <h2 id="roadmap-heading" className="rm-hero-title">
-            {isEn
-              ? 'CTF Forensics Learning & Practice Roadmap'
-              : 'Lộ trình Học & Thực hành CTF Forensics'}
+        <div className="rm-header-left">
+          <h2 id="roadmap-heading" className="rm-header-title">
+            {isEn ? 'CTF Forensics Roadmap' : 'Lộ trình CTF Forensics'}
           </h2>
-          <p className="rm-hero-desc">
-            {isEn ? (
-              <>
-                Follow a clear 2-step flow:{' '}
-                <span className="rm-hero-flow-strong">
-                  Learn Theory → Practice Real Evidence Labs → Solve Iconic Cases
-                </span>{' '}
-                across all 5 stages at a glance.
-              </>
-            ) : (
-              <>
-                Đi theo mạch 2 bước rõ ràng:{' '}
-                <span className="rm-hero-flow-strong">
-                  Học lý thuyết → Thực hành Lab file thật → Giải bài kinh điển
-                </span>{' '}
-                — quan sát trọn vẹn 5 chặng ngay trên một màn hình.
-              </>
-            )}
+          <p className="rm-header-tagline">
+            {isEn
+              ? '5 stages · Learn Theory → Practice Labs'
+              : '5 chặng · Học lý thuyết → Thực hành Lab'}
           </p>
-
-          <div className="rm-hero-actions">
-            {summary.nextLesson && (
-              <button
-                type="button"
-                className="btn btn-primary rm-cta-primary"
-                onClick={() => onOpenLesson(summary.nextLesson!.id)}
-              >
-                <BookOpen size={15} />
-                <span className="rm-cta-text">
-                  {isEn
-                    ? `${summary.allLessonsCompleted ? 'Review' : 'Continue'}: ${getLessonTitle(summary.nextLesson, langMode)}`
-                    : `${summary.allLessonsCompleted ? 'Ôn lại' : 'Tiếp tục học'}: ${getLessonTitle(summary.nextLesson, langMode)}`}
-                </span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                summary.nextLab
-                  ? onOpenTrackLabs(summary.nextLab.track, summary.nextLab.id)
-                  : onOpenTrackLabs('all')
-              }
-            >
-              <Play size={14} />
-              <span>{isEn ? 'Next Practice Lab' : 'Thực hành Lab tiếp theo'}</span>
-            </button>
-          </div>
         </div>
 
-        {/* Dual Progress Metrics Side-by-Side */}
-        <div className="rm-metrics-pair" aria-label={isEn ? 'Overall progress' : 'Tiến độ tổng quan'}>
-          <div className="rm-metric-card">
-            <div className="rm-metric-head">
-              <span className="rm-metric-label rm-metric-label-lessons">
-                <BookOpen size={14} />
-                <span>{isEn ? 'Lessons (Theory)' : 'Bài học (Lý thuyết)'}</span>
-              </span>
-              <span className="rm-metric-pct tabular">{summary.lessonsPct}%</span>
-            </div>
-            <div className="rm-metric-value tabular">
-              {summary.completedLessons} / {summary.totalLessons}{' '}
-              <small>{isEn ? 'lessons' : 'bài'}</small>
-            </div>
-            <div
-              className="rm-progress-track"
-              role="progressbar"
-              aria-label={isEn ? 'Lesson completion' : 'Tiến độ bài học'}
-              aria-valuenow={summary.lessonsPct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-            >
-              <div
-                className="rm-progress-fill rm-progress-fill-lessons"
-                style={{ width: `${summary.lessonsPct}%` }}
-              />
-            </div>
-            <div className="rm-metric-sub">
-              {isEn ? '3 structured lessons per stage' : '3 bài dạy cô đọng mỗi chặng'}
-            </div>
+        <div className="rm-header-right">
+          <div className="rm-stat-pills" aria-label={isEn ? 'Overall progress' : 'Tiến độ tổng quan'}>
+            <span className="rm-stat-pill" data-kind="lessons">
+              <BookOpen size={14} aria-hidden="true" />
+              <span className="rm-stat-label">{isEn ? 'Lessons' : 'Bài học'}</span>
+              <strong className="rm-stat-val tabular">
+                {summary.completedLessons}/{summary.totalLessons}
+              </strong>
+            </span>
+            <span className="rm-stat-pill" data-kind="labs" title={labsPillTitle}>
+              <FlaskConical size={14} aria-hidden="true" />
+              <span className="rm-stat-label">{isEn ? 'Labs' : 'Phòng Lab'}</span>
+              <strong className="rm-stat-val tabular">
+                {summary.solvedChallenges}/{summary.totalChallenges}
+              </strong>
+            </span>
           </div>
 
-          <div className="rm-metric-card">
-            <div className="rm-metric-head">
-              <span className="rm-metric-label rm-metric-label-labs">
-                <FlaskConical size={14} />
-                <span>{isEn ? 'Practice Labs' : 'Phòng Lab (Thực hành)'}</span>
-              </span>
-              <span className="rm-metric-pct tabular">{summary.labsPct}%</span>
-            </div>
-            <div className="rm-metric-value tabular">
-              {summary.solvedChallenges} / {summary.totalChallenges}{' '}
-              <small>{isEn ? 'cases' : 'bài'}</small>
-            </div>
-            <div
-              className="rm-progress-track"
-              role="progressbar"
-              aria-label={isEn ? 'Lab completion' : 'Tiến độ phòng Lab'}
-              aria-valuenow={summary.labsPct}
-              aria-valuemin={0}
-              aria-valuemax={100}
+          {summary.nextLesson && (
+            <button
+              type="button"
+              className="btn btn-primary rm-cta-btn"
+              onClick={() => onOpenLesson(summary.nextLesson!.id)}
             >
-              <div
-                className="rm-progress-fill rm-progress-fill-labs"
-                style={{ width: `${summary.labsPct}%` }}
-              />
-            </div>
-            <div className="rm-metric-sub">
-              {autoFeedCount > 0
-                ? isEn
-                  ? `${summary.handsOnLabsCount} real files · +${autoFeedCount} crawled`
-                  : `${summary.handsOnLabsCount} file thật · +${autoFeedCount} crawl`
-                : isEn
-                  ? `${summary.handsOnLabsCount} real files · ${summary.iconicCount} iconic`
-                  : `${summary.handsOnLabsCount} file thật · ${summary.iconicCount} kinh điển`}
-            </div>
-          </div>
+              <span>{ctaLabel}</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </header>
 
-      {/* 2. Compact Visual Mini-Map Strip (Quick Jump + Filter Toggle) */}
-      <div className="rm-minimap-bar">
-        <nav
-          className="rm-minimap-nav"
-          aria-label={isEn ? 'Quick jump across 5 stages' : 'Chuyển nhanh tới 5 chặng'}
-        >
-          {stageEntries.map((entry, idx) => {
-            const num = String(entry.mod.order_index).padStart(2, '0');
-            const label = isEn
-              ? MINIMAP_LABEL[entry.mod.track].en
-              : MINIMAP_LABEL[entry.mod.track].vi;
-            const isLast = idx === stageEntries.length - 1;
+      {/* 2. Skill Map Toolbar + 5-Stage Connected Interactive Skill Map */}
+      <div className="rm-map-section">
+        <div className="rm-map-bar">
+          <span className="rm-map-kicker">
+            {isEn ? '5-Stage Skill Map' : 'Bản đồ kỹ năng 5 chặng'}
+          </span>
 
-            return (
-              <div key={entry.mod.id} className="rm-minimap-step">
-                <button
-                  type="button"
-                  className="rm-minimap-pill"
-                  data-state={entry.state}
-                  onClick={() => scrollToStage(entry.mod.track)}
-                  title={`${num} ${label} — ${entry.lessonsDone}/${entry.stageLessons.length} · ${entry.labsSolved}/${entry.labsTotal}`}
-                >
-                  {entry.state === 'complete' ? (
-                    <CheckCircle2 size={13} aria-hidden="true" />
-                  ) : (
-                    <span
-                      className="rm-minimap-dot"
-                      data-track={entry.mod.track}
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span className="rm-minimap-num">{num}</span>
-                  <span>{label}</span>
-                </button>
-                {!isLast && (
-                  <span
-                    className="rm-minimap-connector"
-                    data-done={entry.state === 'complete'}
-                    aria-hidden="true"
-                  />
-                )}
-              </div>
-            );
-          })}
-        </nav>
-
-        <div className="rm-filter-wrap">
-          <div className="seg-group" role="group" aria-label={isEn ? 'Filter stages' : 'Lọc chặng'}>
+          <div
+            className="seg-group rm-view-switch"
+            role="group"
+            aria-label={isEn ? 'Roadmap display mode' : 'Chế độ hiển thị lộ trình'}
+          >
             <button
               type="button"
-              className="seg-btn"
-              aria-pressed={stageFilter === 'all'}
-              onClick={() => setStageFilter('all')}
+              className="seg-btn rm-seg-btn"
+              aria-pressed={viewMode === 'focus'}
+              onClick={() => setViewMode('focus')}
             >
-              {isEn ? `All ${stageEntries.length} stages` : `Tất cả ${stageEntries.length} chặng`}
+              <LayoutGrid size={13} aria-hidden="true" />
+              <span>{isEn ? 'Focused Map' : 'Sơ đồ tập trung'}</span>
             </button>
             <button
               type="button"
-              className="seg-btn"
-              aria-pressed={stageFilter === 'incomplete'}
-              onClick={() => setStageFilter('incomplete')}
+              className="seg-btn rm-seg-btn"
+              aria-pressed={viewMode === 'all'}
+              onClick={() => setViewMode('all')}
             >
-              {isEn ? 'Incomplete' : 'Chưa hoàn thành'}
+              <List size={13} aria-hidden="true" />
+              <span>{isEn ? 'All 5 Stages' : 'Toàn bộ 5 chặng'}</span>
             </button>
           </div>
         </div>
-      </div>
 
-      {/* 3. Full Visual Connected Roadmap Tree (All 5 Stages Visible at Once) */}
-      {visibleStages.length === 0 ? (
-        <div className="rm-empty-card">
-          <CheckCircle2 size={28} style={{ color: 'var(--solved)' }} />
-          <h3>
-            {isEn ? 'All 5 stages completed!' : 'Bạn đã hoàn thành toàn bộ 5 chặng!'}
-          </h3>
-          <p>
-            {isEn
-              ? 'Every lesson and lab across the TraceLab roadmap is done. Switch back to view all stages for review.'
-              : 'Tất cả bài học lý thuyết và phòng Lab trên lộ trình TraceLab đều đã hoàn tất. Bạn có thể mở lại toàn bộ 5 chặng để ôn tập.'}
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setStageFilter('all')}
-          >
-            {isEn ? 'Show all 5 stages' : 'Hiển thị tất cả 5 chặng'}
-          </button>
-        </div>
-      ) : (
-        <ol className="rm-timeline">
-          {visibleStages.map((entry, idx) => {
-            const {
-              mod,
-              stageLessons,
-              lessonsDone,
-              visibleLabs,
-              remainingCount,
-              labsSolved,
-              labsTotal,
-              state,
-            } = entry;
-            const stageNum = String(mod.order_index).padStart(2, '0');
-            const isLast = idx === visibleStages.length - 1;
-            const checkedInStage = mod.checklist.filter((c) => Boolean(checkedIds[c.id])).length;
+        <ol className="rm-skill-map" aria-label={isEn ? '5 forensics stages' : '5 chặng Forensics'}>
+          {stageEntries.map((entry, idx) => {
+            const num = String(entry.mod.order_index).padStart(2, '0');
+            const shortName = isEn
+              ? STAGE_SHORT_NAME[entry.mod.track].en
+              : STAGE_SHORT_NAME[entry.mod.track].vi;
+            const isSelected = viewMode === 'focus' && entry.mod.track === activeStage?.mod.track;
+            const isLast = idx === stageEntries.length - 1;
 
             return (
               <li
-                key={mod.id}
-                id={`stage-${mod.track}`}
-                className="rm-stage-row"
-                data-track={mod.track}
+                key={entry.mod.id}
+                className="rm-node-wrap"
+                data-track={entry.mod.track}
+                data-done={entry.state === 'complete'}
+                data-progress={entry.state === 'in-progress'}
               >
-                {/* Vertical Timeline Spine & Milestone Node */}
-                <div className="rm-spine-col" aria-hidden="true">
-                  <div className="rm-milestone-node" data-state={state}>
-                    {state === 'complete' ? <Check size={17} strokeWidth={2.75} /> : stageNum}
-                  </div>
-                  {!isLast && <div className="rm-spine-rail" data-state={state} />}
-                </div>
-
-                {/* Stage Card */}
-                <article className="rm-stage-card" data-state={state}>
-                  {/* Stage Header */}
-                  <div className="rm-stage-head">
-                    <div className="rm-stage-ident">
-                      <div className="track-icon-box" data-track={mod.track}>
-                        <TrackIcon track={mod.track} />
-                      </div>
-                      <div className="rm-stage-titles">
-                        <span className="rm-stage-kicker">
-                          {isEn ? `Stage ${stageNum}` : `Chặng ${stageNum}`}
-                        </span>
-                        <h3 className="rm-stage-title">
-                          {isEn ? mod.title_en : mod.title_vi}
-                        </h3>
-                        <p className="rm-stage-goal">
-                          {isEn ? mod.summary_en : mod.summary_vi}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div
-                      className="rm-stage-progress-pill tabular"
-                      data-complete={state === 'complete'}
-                    >
-                      {state === 'complete' && <CheckCircle2 size={14} aria-hidden="true" />}
-                      <span>
-                        {isEn
-                          ? `Lessons ${lessonsDone}/${stageLessons.length} · Labs ${labsSolved}/${labsTotal}`
-                          : `Bài học ${lessonsDone}/${stageLessons.length} · Lab ${labsSolved}/${labsTotal}`}
+                <button
+                  type="button"
+                  className="rm-node-tile"
+                  data-track={entry.mod.track}
+                  data-state={entry.state}
+                  data-selected={isSelected}
+                  data-pointer={isSelected && viewMode === 'focus'}
+                  aria-pressed={isSelected}
+                  onClick={() => handleSelectStage(entry.mod.track)}
+                >
+                  <span className="rm-tile-top">
+                    <span className="rm-tile-ident">
+                      <span className="rm-tile-icon" data-track={entry.mod.track}>
+                        <TrackIcon track={entry.mod.track} size={15} />
                       </span>
-                    </div>
-                  </div>
+                      <span className="rm-tile-num tabular">{num}</span>
+                    </span>
+                    <StageProgressRing pct={entry.pct} complete={entry.state === 'complete'} />
+                  </span>
 
-                  {/* Clear 2-Lane Visual Flow: 1. Học lý thuyết -> 2. Thực hành Lab */}
-                  <div className="rm-lanes">
-                    {/* Left Lane: 1. Học lý thuyết */}
-                    <div className="rm-lane rm-lane-lessons">
-                      <div className="rm-lane-head">
-                        <span className="rm-lane-title">
-                          <span className="rm-lane-step-badge">1</span>
-                          <span>{isEn ? 'Learn Theory' : 'Học lý thuyết'}</span>
-                        </span>
-                        <span className="rm-lane-count tabular">
-                          {lessonsDone}/{stageLessons.length}
-                        </span>
-                      </div>
+                  <span className="rm-tile-name">{shortName}</span>
 
-                      <div className="rm-lane-list">
-                        {stageLessons.map((lesson) => {
-                          const isDone = completedSet.has(lesson.id);
-                          const stepCode = `${lesson.stageNumber}.${lesson.orderInStage}`;
-                          return (
-                            <button
-                              key={lesson.id}
-                              type="button"
-                              className="rm-node-btn"
-                              data-done={isDone}
-                              onClick={() => onOpenLesson(lesson.id)}
-                            >
-                              <span className="rm-node-main">
-                                {isDone ? (
-                                  <CheckCircle2
-                                    size={16}
-                                    className="rm-node-status-done"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <span className="rm-node-status-ring" aria-hidden="true" />
-                                )}
-                                <span className="rm-lesson-code">{stepCode}</span>
-                                <span className="rm-node-title">
-                                  {getLessonTitle(lesson, langMode)}
-                                </span>
-                              </span>
-                              <span className="rm-node-right">
-                                <span className="rm-duration-pill tabular">
-                                  ~{lesson.durationMin}
-                                  {isEn ? 'm' : 'p'}
-                                </span>
-                                <ChevronRight
-                                  size={14}
-                                  className="rm-node-chevron"
-                                  aria-hidden="true"
-                                />
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
+                  <span className="rm-tile-telemetry tabular">
+                    {isEn
+                      ? `${entry.lessonsDone}/${entry.stageLessons.length} Lsn · ${entry.labsSolved}/${entry.labsTotal} Lab`
+                      : `${entry.lessonsDone}/${entry.stageLessons.length} Bài · ${entry.labsSolved}/${entry.labsTotal} Lab`}
+                  </span>
+                </button>
 
-                    {/* Flow Connector Arrow */}
-                    <div className="rm-lane-bridge" aria-hidden="true">
-                      <span className="rm-bridge-circle">
-                        <ArrowRight size={14} />
-                      </span>
-                    </div>
-
-                    {/* Right Lane: 2. Thực hành Lab */}
-                    <div className="rm-lane rm-lane-labs">
-                      <div className="rm-lane-head">
-                        <span className="rm-lane-title">
-                          <span className="rm-lane-step-badge">2</span>
-                          <span>{isEn ? 'Practice Labs' : 'Thực hành Lab'}</span>
-                        </span>
-                        <span className="rm-lane-count tabular">
-                          {labsSolved}/{labsTotal}
-                        </span>
-                      </div>
-
-                      <div className="rm-lane-list">
-                        {visibleLabs.map((lab) => (
-                          <button
-                            key={lab.id}
-                            type="button"
-                            className="rm-node-btn"
-                            data-done={lab.solved}
-                            onClick={() => onOpenTrackLabs(mod.track, lab.id)}
-                          >
-                            <span className="rm-node-main">
-                              {lab.solved ? (
-                                <CheckCircle2
-                                  size={16}
-                                  className="rm-node-status-done"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <span className="rm-node-status-ring" aria-hidden="true" />
-                              )}
-                              <span className="rm-node-title">
-                                {isEn ? lab.title_en : lab.title_vi}
-                              </span>
-                            </span>
-                            <span className="rm-node-right">
-                              <span className="rm-diff-chip">
-                                <span
-                                  className="rm-diff-dot"
-                                  data-diff={lab.difficulty}
-                                  aria-hidden="true"
-                                />
-                                <span>{formatDifficulty(lab.difficulty, langMode)}</span>
-                              </span>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-
-                      <button
-                        type="button"
-                        className="rm-lane-more-btn"
-                        onClick={() => onOpenTrackLabs(mod.track)}
-                      >
-                        <span>
-                          {remainingCount > 0
-                            ? isEn
-                              ? `+${remainingCount} more iconic cases`
-                              : `+${remainingCount} bài kinh điển khác`
-                            : isEn
-                              ? `Open all ${labsTotal} labs in track`
-                              : `Mở toàn bộ ${labsTotal} bài chặng này`}
-                        </span>
-                        <ArrowRight size={13} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Collapsible Quick Commands & Checklist Footer (<details>, no heading inside <summary>) */}
-                  <details className="rm-stage-details">
-                    <summary>
-                      <span className="rm-summary-left">
-                        <ChevronRight size={15} className="rm-summary-chevron" aria-hidden="true" />
-                        <Terminal size={14} aria-hidden="true" />
-                        <span>
-                          {isEn
-                            ? 'Quick CLI Commands & Skill Checklist'
-                            : 'Lệnh CLI nhanh & Checklist kỹ năng'}
-                        </span>
-                      </span>
-                      <span className="rm-summary-meta tabular">
-                        {isEn
-                          ? `${mod.commands.length} cmds · ${checkedInStage}/${mod.checklist.length} skills`
-                          : `${mod.commands.length} lệnh · ${checkedInStage}/${mod.checklist.length} kỹ năng`}
-                      </span>
-                    </summary>
-
-                    <div className="rm-details-body">
-                      {/* Commands Column */}
-                      <div className="rm-details-col">
-                        <span className="rm-details-col-label">
-                          {isEn ? 'Core CLI Commands' : 'Lệnh CLI cốt lõi'}
-                        </span>
-                        {mod.commands.map((c) => {
-                          const isCopied = copiedCmd === c.cmd;
-                          return (
-                            <div key={c.cmd} className="rm-cmd-row">
-                              <div className="rm-cmd-info">
-                                <span className="rm-cmd-label">{c.label}</span>
-                                <code className="rm-cmd-code">{c.cmd}</code>
-                              </div>
-                              <button
-                                type="button"
-                                className="rm-cmd-copy"
-                                onClick={() => copyCmd(c.cmd)}
-                              >
-                                {isCopied ? <Check size={12} /> : <Copy size={12} />}
-                                <span>
-                                  {isCopied
-                                    ? isEn
-                                      ? 'Copied'
-                                      : 'Đã chép'
-                                    : isEn
-                                      ? 'Copy'
-                                      : 'Chép'}
-                                </span>
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* Checklist Column */}
-                      <div className="rm-details-col">
-                        <span className="rm-details-col-label">
-                          {isEn ? 'Skill Checklist' : 'Checklist kỹ năng cần đạt'}
-                        </span>
-                        <div>
-                          {mod.checklist.map((chk) => {
-                            const isChecked = Boolean(checkedIds[chk.id]);
-                            return (
-                              <button
-                                key={chk.id}
-                                type="button"
-                                className="rm-check-item"
-                                data-checked={isChecked}
-                                aria-pressed={isChecked}
-                                onClick={() => toggleCheck(chk.id)}
-                              >
-                                {isChecked ? (
-                                  <CheckSquare size={16} className="rm-check-icon" aria-hidden="true" />
-                                ) : (
-                                  <Square size={16} className="rm-check-icon" aria-hidden="true" />
-                                )}
-                                <span>{isEn ? chk.en : chk.vi}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  </details>
-                </article>
+                {!isLast && (
+                  <span
+                    className="rm-node-connector"
+                    data-state={entry.state}
+                    aria-hidden="true"
+                  />
+                )}
               </li>
             );
           })}
         </ol>
-      )}
+      </div>
+
+      {/* 3. Focused Stage Workspace (DEFAULT) OR All 5 Stages Compact Overview */}
+      {viewMode === 'focus' && activeStage ? (
+        <article
+          key={activeStage.mod.id}
+          className="rm-focus-card"
+          data-track={activeStage.mod.track}
+          data-state={activeStage.state}
+        >
+          {/* Crisp Single-Line Header */}
+          <div className="rm-focus-head">
+            <div className="rm-focus-ident">
+              <div className="track-icon-box rm-focus-icon" data-track={activeStage.mod.track}>
+                <TrackIcon track={activeStage.mod.track} size={18} />
+              </div>
+              <div className="rm-focus-titles">
+                <div className="rm-focus-title-row">
+                  <span className="rm-focus-num tabular">
+                    {String(activeStage.mod.order_index).padStart(2, '0')}
+                  </span>
+                  <h3 className="rm-focus-title">
+                    {stripStagePrefix(isEn ? activeStage.mod.title_en : activeStage.mod.title_vi)}
+                  </h3>
+                </div>
+                <p className="rm-focus-goal">
+                  {isEn
+                    ? STAGE_GOAL[activeStage.mod.track].en
+                    : STAGE_GOAL[activeStage.mod.track].vi}
+                </p>
+              </div>
+            </div>
+
+            <div className="rm-focus-meta">
+              <span
+                className="rm-stage-badge tabular"
+                data-complete={activeStage.state === 'complete'}
+              >
+                {activeStage.state === 'complete' && <CheckCircle2 size={14} aria-hidden="true" />}
+                <span>
+                  {isEn
+                    ? `${activeStage.lessonsDone}/${activeStage.stageLessons.length} Lsn · ${activeStage.labsSolved}/${activeStage.labsTotal} Lab`
+                    : `${activeStage.lessonsDone}/${activeStage.stageLessons.length} Bài · ${activeStage.labsSolved}/${activeStage.labsTotal} Lab`}
+                </span>
+              </span>
+
+              <div className="rm-stage-nav" role="group" aria-label={isEn ? 'Switch stage' : 'Chuyển chặng'}>
+                <button
+                  type="button"
+                  className="rm-nav-step-btn"
+                  disabled={activeIndex <= 0}
+                  aria-label={isEn ? 'Previous stage' : 'Chặng trước'}
+                  onClick={() => {
+                    const prev = stageEntries[activeIndex - 1];
+                    if (prev) setSelectedTrack(prev.mod.track);
+                  }}
+                >
+                  <ChevronLeft size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="rm-nav-step-btn"
+                  disabled={activeIndex >= stageEntries.length - 1}
+                  aria-label={isEn ? 'Next stage' : 'Chặng tiếp theo'}
+                  onClick={() => {
+                    const next = stageEntries[activeIndex + 1];
+                    if (next) setSelectedTrack(next.mod.track);
+                  }}
+                >
+                  <ChevronRight size={15} />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 2-Column Action Flow: Step 1 Lessons -> Step 2 Practice Labs */}
+          <div className="rm-action-flow">
+            {/* Step 1: Bài học */}
+            <div className="rm-lane">
+              <div className="rm-lane-head">
+                <span className="rm-lane-title">
+                  <span className="rm-step-chip">1</span>
+                  <span>{isEn ? 'Step 1: Lessons' : 'Bước 1: Bài học'}</span>
+                </span>
+                <span className="rm-lane-count tabular">
+                  {activeStage.lessonsDone}/{activeStage.stageLessons.length}
+                </span>
+              </div>
+
+              <div className="rm-item-list">
+                {activeStage.stageLessons.map((lesson) => {
+                  const isDone = completedSet.has(lesson.id);
+                  const stepCode = `${lesson.stageNumber}.${lesson.orderInStage}`;
+                  return (
+                    <button
+                      key={lesson.id}
+                      type="button"
+                      className="rm-item-row"
+                      data-done={isDone}
+                      onClick={() => onOpenLesson(lesson.id)}
+                    >
+                      <span className="rm-item-main">
+                        {isDone ? (
+                          <CheckCircle2 size={16} className="rm-status-done" aria-hidden="true" />
+                        ) : (
+                          <span className="rm-status-ring" aria-hidden="true" />
+                        )}
+                        <span className="rm-lesson-code tabular">{stepCode}</span>
+                        <span className="rm-item-title">{getLessonTitle(lesson, langMode)}</span>
+                      </span>
+                      <span className="rm-item-right">
+                        <span className="rm-duration-pill tabular">
+                          ~{lesson.durationMin}
+                          {isEn ? 'm' : 'p'}
+                        </span>
+                        <ChevronRight size={14} className="rm-item-chevron" aria-hidden="true" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Flow Connector */}
+            <div className="rm-flow-bridge" aria-hidden="true">
+              <span className="rm-bridge-arrow">
+                <ArrowRight size={14} />
+              </span>
+            </div>
+
+            {/* Step 2: Thực hành Lab */}
+            <div className="rm-lane">
+              <div className="rm-lane-head">
+                <span className="rm-lane-title">
+                  <span className="rm-step-chip">2</span>
+                  <span>{isEn ? 'Step 2: Practice Labs' : 'Bước 2: Thực hành Lab'}</span>
+                </span>
+                <span className="rm-lane-count tabular">
+                  {activeStage.labsSolved}/{activeStage.labsTotal}
+                </span>
+              </div>
+
+              <div className="rm-item-list">
+                {activeStage.visibleLabs.map((lab) => (
+                  <button
+                    key={lab.id}
+                    type="button"
+                    className="rm-item-row"
+                    data-done={lab.solved}
+                    onClick={() => onOpenTrackLabs(activeStage.mod.track, lab.id)}
+                  >
+                    <span className="rm-item-main">
+                      {lab.solved ? (
+                        <CheckCircle2 size={16} className="rm-status-done" aria-hidden="true" />
+                      ) : (
+                        <span className="rm-status-ring" aria-hidden="true" />
+                      )}
+                      <span className="rm-item-title">{isEn ? lab.title_en : lab.title_vi}</span>
+                    </span>
+                    <span className="rm-item-right">
+                      <span className="rm-diff-chip">
+                        <span className="rm-diff-dot" data-diff={lab.difficulty} aria-hidden="true" />
+                        <span>{formatDifficulty(lab.difficulty, langMode)}</span>
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="rm-all-labs-btn"
+                onClick={() => onOpenTrackLabs(activeStage.mod.track)}
+              >
+                <span>
+                  {isEn
+                    ? `View all ${activeStage.labsTotal} labs in this stage`
+                    : `Xem tất cả ${activeStage.labsTotal} bài chặng này`}
+                </span>
+                <ArrowRight size={13} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+
+          {/* Compact Collapsible CLI & Checklist (No heading inside <summary>) */}
+          <details className="rm-details">
+            <summary>
+              <span className="rm-summary-left">
+                <ChevronRight size={15} className="rm-summary-chevron" aria-hidden="true" />
+                <Terminal size={14} aria-hidden="true" />
+                <span>{isEn ? 'Quick CLI & Checklist' : 'Lệnh CLI nhanh & Checklist'}</span>
+              </span>
+              <span className="rm-summary-meta tabular">
+                {(() => {
+                  const checkedCount = activeStage.mod.checklist.filter((c) =>
+                    Boolean(checkedIds[c.id]),
+                  ).length;
+                  return isEn
+                    ? `${activeStage.mod.commands.length} cmds · ${checkedCount}/${activeStage.mod.checklist.length}`
+                    : `${activeStage.mod.commands.length} lệnh · ${checkedCount}/${activeStage.mod.checklist.length}`;
+                })()}
+              </span>
+            </summary>
+
+            <div className="rm-details-body">
+              <div className="rm-details-col">
+                <span className="rm-details-label">{isEn ? 'CLI Commands' : 'Lệnh CLI nhanh'}</span>
+                {activeStage.mod.commands.map((c) => {
+                  const isCopied = copiedCmd === c.cmd;
+                  return (
+                    <div key={c.cmd} className="rm-cmd-row">
+                      <div className="rm-cmd-info">
+                        <span className="rm-cmd-label">{c.label}</span>
+                        <code className="rm-cmd-code">{c.cmd}</code>
+                      </div>
+                      <button
+                        type="button"
+                        className="rm-cmd-copy"
+                        onClick={() => copyCmd(c.cmd)}
+                      >
+                        {isCopied ? <Check size={12} /> : <Copy size={12} />}
+                        <span>
+                          {isCopied
+                            ? isEn
+                              ? 'Copied'
+                              : 'Đã chép'
+                            : isEn
+                              ? 'Copy'
+                              : 'Chép'}
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="rm-details-col">
+                <span className="rm-details-label">
+                  {isEn ? 'Skill Checklist' : 'Checklist kỹ năng'}
+                </span>
+                <div className="rm-check-list">
+                  {activeStage.mod.checklist.map((chk) => {
+                    const isChecked = Boolean(checkedIds[chk.id]);
+                    return (
+                      <button
+                        key={chk.id}
+                        type="button"
+                        className="rm-check-item"
+                        data-checked={isChecked}
+                        aria-pressed={isChecked}
+                        onClick={() => toggleCheck(chk.id)}
+                      >
+                        {isChecked ? (
+                          <CheckSquare size={15} className="rm-check-icon" aria-hidden="true" />
+                        ) : (
+                          <Square size={15} className="rm-check-icon" aria-hidden="true" />
+                        )}
+                        <span>{isEn ? chk.en : chk.vi}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </details>
+        </article>
+      ) : viewMode === 'all' && stageEntries.length > 0 ? (
+        /* Compact 5-Row Overview Table/Timeline (Zero Paragraphs) */
+        <div className="rm-overview-card" role="region" aria-label={isEn ? 'All 5 stages overview' : 'Tổng quan 5 chặng'}>
+          <div className="rm-ov-head" aria-hidden="true">
+            <span>{isEn ? 'Stage' : 'Chặng'}</span>
+            <span>{isEn ? 'Lessons (Theory)' : 'Bài học lý thuyết'}</span>
+            <span className="rm-ov-head-right">{isEn ? 'Labs' : 'Phòng Lab'}</span>
+          </div>
+
+          <ol className="rm-ov-list">
+            {stageEntries.map((entry) => {
+              const num = String(entry.mod.order_index).padStart(2, '0');
+              const shortName = isEn
+                ? STAGE_SHORT_NAME[entry.mod.track].en
+                : STAGE_SHORT_NAME[entry.mod.track].vi;
+
+              return (
+                <li
+                  key={entry.mod.id}
+                  className="rm-ov-row"
+                  data-track={entry.mod.track}
+                  data-state={entry.state}
+                >
+                  <button
+                    type="button"
+                    className="rm-ov-stage-btn"
+                    onClick={() => handleSelectStage(entry.mod.track)}
+                    title={stripStagePrefix(isEn ? entry.mod.title_en : entry.mod.title_vi)}
+                  >
+                    <span className="rm-ov-num tabular">{num}</span>
+                    <span className="rm-tile-icon" data-track={entry.mod.track}>
+                      <TrackIcon track={entry.mod.track} size={14} />
+                    </span>
+                    <span className="rm-ov-name">{shortName}</span>
+                    <span className="rm-ov-pct tabular">{entry.pct}%</span>
+                  </button>
+
+                  <div className="rm-ov-lessons">
+                    {entry.stageLessons.map((lesson) => {
+                      const isDone = completedSet.has(lesson.id);
+                      const stepCode = `${lesson.stageNumber}.${lesson.orderInStage}`;
+                      const title = getLessonTitle(lesson, langMode);
+                      return (
+                        <button
+                          key={lesson.id}
+                          type="button"
+                          className="rm-ov-lesson-chip"
+                          data-done={isDone}
+                          title={`${stepCode} ${title}`}
+                          onClick={() => onOpenLesson(lesson.id)}
+                        >
+                          {isDone ? (
+                            <Check size={12} className="rm-status-done" aria-hidden="true" />
+                          ) : (
+                            <span className="rm-ov-code tabular">{stepCode}</span>
+                          )}
+                          <span className="rm-ov-lesson-text">{title}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="rm-ov-labs">
+                    <button
+                      type="button"
+                      className="rm-ov-labs-chip tabular"
+                      data-done={entry.labsTotal > 0 && entry.labsSolved === entry.labsTotal}
+                      onClick={() => onOpenTrackLabs(entry.mod.track)}
+                    >
+                      <FlaskConical size={13} aria-hidden="true" />
+                      <span>
+                        {entry.labsSolved}/{entry.labsTotal} Lab
+                      </span>
+                      <ArrowRight size={12} aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
     </section>
   );
 }

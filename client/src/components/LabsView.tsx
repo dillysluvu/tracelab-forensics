@@ -61,16 +61,7 @@ export function LabsView({
   }, [filtered, selectedId]);
 
   return (
-    <section aria-labelledby="labs-heading">
-      <div className="section-head">
-        <div>
-          <h2 id="labs-heading">Phòng Lab &amp; Kho bài tập ({filtered.length}/{challenges.length})</h2>
-          <p>
-            Chọn bài ở danh sách bên trái để xem đề bài, tải tệp chứng cứ, soi Hex nhanh và nộp Flag.
-          </p>
-        </div>
-      </div>
-
+    <section aria-label={langMode === 'en' ? 'Practice Labs & Challenges' : 'Phòng Lab & Kho bài tập'}>
       {/* Single Clean Filter Toolbar */}
       <div className="filter-bar-clean">
         <div style={{ position: 'relative' }}>
@@ -82,7 +73,7 @@ export function LabsView({
             type="search"
             className="input"
             style={{ paddingLeft: '2.1rem' }}
-            placeholder="Tìm bài theo tên, giao thức (ICMP, DNS, EVTX)..."
+            placeholder={langMode === 'en' ? 'Search challenges, protocols...' : 'Tìm bài, giao thức (ICMP, DNS, EVTX)...'}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -94,7 +85,11 @@ export function LabsView({
           value={collection}
           onChange={(e) => setCollection(e.target.value as CollectionFilter)}
         >
-          <option value="all">Tất cả ({challenges.length})</option>
+          <option value="all">
+            {filtered.length !== challenges.length
+              ? `Đang lọc (${filtered.length}/${challenges.length})`
+              : `Tất cả (${challenges.length})`}
+          </option>
           <option value="starter">Mở đầu (Newbie)</option>
           <option value="lab">Lab có file thật (15)</option>
           <option value="iconic">Kinh điển nổi tiếng</option>

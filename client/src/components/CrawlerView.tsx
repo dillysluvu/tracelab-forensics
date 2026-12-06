@@ -16,6 +16,18 @@ interface CrawlerViewProps {
 
 type CrawlTab = 'feed' | 'tools';
 
+function stripMarkdownPreview(raw: string): string {
+  return raw
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/[`*_~]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function CrawlerView({
   autoFeedItems,
   ctftimeEvents,
@@ -77,52 +89,62 @@ export function CrawlerView({
   };
 
   return (
-    <section aria-labelledby="crawler-heading" style={{ display: 'grid', gap: '1rem' }}>
-      <div className="section-head">
-        <div>
-          <h2 id="crawler-heading">Kho bài Tự động &amp; Dịch thuật</h2>
-          <p>
-            Bài viết Forensics mới và lịch CTFtime được tự động đồng bộ &amp; dịch Anh → Việt khi mở trang (Edge cache 6 giờ).
-          </p>
+    <section aria-label="Kho Tự động và Dịch thuật" style={{ display: 'grid', gap: '1rem' }}>
+      <div
+        className="subtabs"
+        role="tablist"
+        aria-label="Chức năng crawl và dịch"
+        style={{ justifyContent: 'space-between', alignItems: 'center' }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'feed'}
+            className={`btn btn-sm ${subTab === 'feed' ? 'btn-primary' : ''}`}
+            onClick={() => setSubTab('feed')}
+          >
+            <Sparkles size={14} />
+            <span>Kho tự động ({autoFeedItems.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'tools'}
+            className={`btn btn-sm ${subTab === 'tools' ? 'btn-primary' : ''}`}
+            onClick={() => setSubTab('tools')}
+          >
+            <Globe size={14} />
+            <span>Thêm URL &amp; Dịch EN ↔ VI</span>
+          </button>
         </div>
-        <button type="button" className="btn btn-sm" onClick={onSyncNow} disabled={syncStatus === 'syncing'}>
-          <RefreshCw size={14} />
-          <span>{syncStatus === 'syncing' ? 'Đang đồng bộ...' : 'Làm mới ngay'}</span>
-        </button>
-      </div>
 
-      <div className="subtabs" role="tablist" aria-label="Chức năng crawl và dịch">
-        <button
-          type="button"
-          className={`btn btn-sm ${subTab === 'feed' ? 'btn-primary' : ''}`}
-          onClick={() => setSubTab('feed')}
-        >
-          <Sparkles size={14} />
-          <span>Kho bài tự động ({autoFeedItems.length}) &amp; Lịch CTFtime</span>
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm ${subTab === 'tools' ? 'btn-primary' : ''}`}
-          onClick={() => setSubTab('tools')}
-        >
-          <Globe size={14} />
-          <span>Thêm URL &amp; Dịch nhanh EN ↔ VI</span>
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          {lastSyncedAt && (
+            <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+              {new Date(lastSyncedAt).toLocaleTimeString('vi-VN')}
+            </span>
+          )}
+          <button type="button" className="btn btn-sm" onClick={onSyncNow} disabled={syncStatus === 'syncing'}>
+            <RefreshCw size={13} />
+            <span>{syncStatus === 'syncing' ? 'Đang đồng bộ...' : 'Làm mới'}</span>
+          </button>
+        </div>
       </div>
 
       {subTab === 'feed' && (
         <div style={{ display: 'grid', gap: '1rem' }}>
-          <div className="panel" style={{ display: 'grid', gap: '0.85rem' }}>
+          <div className="panel" style={{ display: 'grid', gap: '0.8rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Writeup Forensics tự động cập nhật</h3>
-              <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                {lastSyncedAt ? `Cập nhật lúc ${new Date(lastSyncedAt).toLocaleTimeString('vi-VN')}` : 'Đang đồng bộ...'}
+              <h3 style={{ margin: 0, fontSize: '0.98rem' }}>Writeup Forensics mới</h3>
+              <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                Tự động dịch Anh → Việt · Cache 6h
               </span>
             </div>
 
             {autoFeedItems.length === 0 ? (
-              <p style={{ margin: 0, color: 'var(--ink-muted)' }}>
-                {syncStatus === 'syncing' ? 'Đang lấy bài từ GitHub...' : 'Chưa có bài mới.'}
+              <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.88rem' }}>
+                {syncStatus === 'syncing' ? 'Đang đồng bộ từ GitHub...' : 'Chưa có bài mới.'}
               </p>
             ) : (
               <div className="grid-auto">
@@ -131,26 +153,26 @@ export function CrawlerView({
                     key={item.id}
                     className="panel"
                     style={{
-                      padding: '0.9rem',
+                      padding: '0.85rem',
                       display: 'grid',
-                      gap: '0.55rem',
+                      gap: '0.5rem',
                       alignContent: 'space-between',
                     }}
                   >
-                    <div style={{ display: 'grid', gap: '0.35rem' }}>
+                    <div style={{ display: 'grid', gap: '0.3rem' }}>
                       <div className="row-meta">
                         <span className="track-dot" data-track={item.track} />
                         <span>{item.track}</span>
                         <span>·</span>
                         <span style={{ textTransform: 'capitalize' }}>{item.difficulty}</span>
                       </div>
-                      <strong style={{ fontSize: '0.96rem', lineHeight: 1.35 }}>{item.title_vi}</strong>
-                      <p className="line-clamp-2" style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-                        {item.description_vi}
+                      <strong style={{ fontSize: '0.93rem', lineHeight: 1.35 }}>{item.title_vi}</strong>
+                      <p className="line-clamp-2" style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                        {stripMarkdownPreview(item.description_vi)}
                       </p>
                     </div>
-                    <button type="button" className="btn btn-sm" onClick={() => onOpenChallenge(item)}>
-                      <span>Mở bài học</span>
+                    <button type="button" className="btn btn-sm" style={{ justifySelf: 'start' }} onClick={() => onOpenChallenge(item)}>
+                      <span>Mở bài</span>
                       <ArrowRight size={13} />
                     </button>
                   </article>
@@ -161,11 +183,11 @@ export function CrawlerView({
 
           <div className="panel" style={{ display: 'grid', gap: '0.7rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Calendar size={16} style={{ color: 'var(--accent)' }} />
-              <h3 style={{ margin: 0, fontSize: '1.04rem' }}>Giải CTF sắp diễn ra (CTFtime RSS)</h3>
+              <Calendar size={15} style={{ color: 'var(--accent)' }} />
+              <h3 style={{ margin: 0, fontSize: '0.98rem' }}>Lịch CTF sắp tới (CTFtime)</h3>
             </div>
             {ctftimeEvents.length === 0 ? (
-              <p style={{ margin: 0, color: 'var(--ink-muted)' }}>Đang tải lịch thi...</p>
+              <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.88rem' }}>Đang tải lịch thi...</p>
             ) : (
               <div className="grid-auto">
                 {ctftimeEvents.slice(0, 6).map((ev) => (
@@ -177,14 +199,14 @@ export function CrawlerView({
                     style={{
                       border: '1px solid var(--border-subtle)',
                       borderRadius: 'var(--radius-sm)',
-                      padding: '0.65rem 0.8rem',
+                      padding: '0.6rem 0.78rem',
                       display: 'grid',
-                      gap: 3,
+                      gap: 2,
                       color: 'inherit',
                     }}
                   >
-                    <strong style={{ color: 'var(--accent)', fontSize: '0.9rem' }}>{ev.title}</strong>
-                    <span style={{ fontSize: '0.77rem', color: 'var(--ink-muted)' }}>
+                    <strong style={{ color: 'var(--accent)', fontSize: '0.88rem' }}>{ev.title}</strong>
+                    <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
                       {ev.format} · {ev.startDate || ev.pubDate}
                     </span>
                   </a>
@@ -198,12 +220,12 @@ export function CrawlerView({
       {subTab === 'tools' && (
         <div className="grid-2">
           <div className="panel" style={{ display: 'grid', gap: '0.7rem', alignContent: 'start' }}>
-            <h3 style={{ margin: 0, fontSize: '1.04rem' }}>Crawl &amp; Dịch từ URL bài viết bất kỳ</h3>
+            <h3 style={{ margin: 0, fontSize: '0.98rem' }}>Crawl &amp; dịch từ URL</h3>
             <form onSubmit={handleFetchUrl} style={{ display: 'grid', gap: '0.6rem' }}>
               <input
                 type="url"
                 className="input"
-                placeholder="Dán link GitHub (.md), CTFtime writeup hoặc blog Forensics (https://...)"
+                placeholder="Dán link GitHub (.md), CTFtime writeup hoặc blog (https://...)"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 required
@@ -227,7 +249,7 @@ export function CrawlerView({
 
           <div className="panel" style={{ display: 'grid', gap: '0.65rem', alignContent: 'start' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: '1.04rem' }}>Dịch nhanh đoạn đề bài / Writeup</h3>
+              <h3 style={{ margin: 0, fontSize: '0.98rem' }}>Dịch nhanh EN ↔ VI</h3>
               <select
                 aria-label="Chiều dịch"
                 className="select"
@@ -243,10 +265,10 @@ export function CrawlerView({
               className="textarea"
               value={transInput}
               onChange={(e) => setTransInput(e.target.value)}
-              placeholder="Dán văn bản (các đoạn `code` được giữ nguyên)..."
+              placeholder="Dán đoạn đề bài hoặc writeup (giữ nguyên `code`)..."
             />
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>{transMeta}</span>
+              <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>{transMeta}</span>
               <button type="button" className="btn btn-primary btn-sm" onClick={handleTranslate} disabled={translating}>
                 <Languages size={14} />
                 <span>{translating ? 'Đang dịch...' : 'Dịch ngay'}</span>

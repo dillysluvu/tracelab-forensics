@@ -74,20 +74,16 @@ export function LocalImportView({ runtimeMode, onImported, onOpenLabs }: LocalIm
 
   if (runtimeMode === 'vercel-cloud') {
     return (
-      <section aria-labelledby="local-heading" style={{ display: 'grid', gap: '1rem' }}>
-        <div className="page-header">
-          <div>
-            <h2 id="local-heading">Nhập & Triage tệp CTF từ máy của bạn</h2>
-            <p>
-              Trên bản web công khai (Vercel), tệp của bạn được phân tích <strong>100% trên trình duyệt</strong> (chỉ đọc 4 KB đầu để nhận diện Magic Bytes và tách thông tin từ <code className="md-inline-code">README.txt</code>, không tải file nặng lên server).
+      <section aria-label="Nhập tệp CTF từ trình duyệt" style={{ display: 'grid', gap: '1rem' }}>
+        <div className="panel" style={{ display: 'grid', gap: '0.75rem' }}>
+          <div style={{ display: 'grid', gap: '0.2rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <FileUp size={17} style={{ color: 'var(--accent)' }} />
+              <strong style={{ fontSize: '0.96rem' }}>Chọn tệp CTF (README.txt, PCAP, ảnh, ZIP...)</strong>
+            </div>
+            <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
+              Triage 4 KB đầu ngay trên trình duyệt — không tải file lên server.
             </p>
-          </div>
-        </div>
-
-        <div className="panel" style={{ display: 'grid', gap: '0.85rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FileUp size={18} style={{ color: 'var(--accent)' }} />
-            <strong>Chọn các tệp của một bài CTF (vd: README.txt + capture.pcapng / ảnh / zip)</strong>
           </div>
           <input
             type="file"
@@ -97,9 +93,6 @@ export function LocalImportView({ runtimeMode, onImported, onOpenLabs }: LocalIm
             onChange={handleBrowserPick}
             disabled={importingBrowser}
           />
-          <div style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-            Mẹo: Khi chọn cùng lúc <code className="md-inline-code">README.txt</code> và tệp chứng cứ, TraceLab tự trích tên bài, độ khó, định dạng Flag và phân loại nhánh học tương ứng.
-          </div>
         </div>
 
         {feedback && (
@@ -107,7 +100,7 @@ export function LocalImportView({ runtimeMode, onImported, onOpenLabs }: LocalIm
             <span>{feedback.text}</span>
             {feedback.ok && (
               <button type="button" className="btn btn-sm" onClick={onOpenLabs}>
-                Mở trong Phòng Lab
+                Mở Phòng Lab
               </button>
             )}
           </div>
@@ -117,26 +110,23 @@ export function LocalImportView({ runtimeMode, onImported, onOpenLabs }: LocalIm
   }
 
   return (
-    <section aria-labelledby="local-heading" style={{ display: 'grid', gap: '1rem' }}>
-      <div className="page-header">
-        <div>
-          <h2 id="local-heading">Nhập bài CTF có sẵn trên máy</h2>
-          <p>
-            Quét chỉ-đọc thư mục <code className="md-inline-code">/home/uyvu/Documents/CTF</code> để đưa các bài bạn đã tải về (như CTQ1) vào học trực tiếp trong TraceLab mà không sửa đổi tệp gốc.
-          </p>
-        </div>
-        <button type="button" className="btn" onClick={scan} disabled={loading}>
-          <RefreshCw size={15} />
-          <span>{loading ? 'Đang quét...' : 'Quét lại thư mục'}</span>
+    <section aria-label="Nhập bài CTF có sẵn trên máy" style={{ display: 'grid', gap: '1rem' }}>
+      <div className="section-head" style={{ marginBottom: 0 }}>
+        <p style={{ fontSize: '0.86rem' }}>
+          Quét chỉ-đọc <code className="md-inline-code">/home/uyvu/Documents/CTF</code> ({items.length} mục)
+        </p>
+        <button type="button" className="btn btn-sm" onClick={scan} disabled={loading}>
+          <RefreshCw size={14} />
+          <span>{loading ? 'Đang quét...' : 'Quét lại'}</span>
         </button>
       </div>
 
       {feedback && (
-        <div className={`alert ${feedback.ok ? 'alert-ok' : 'alert-err'}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className={`alert ${feedback.ok ? 'alert-ok' : 'alert-err'}`} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <span>{feedback.text}</span>
           {feedback.ok && (
             <button type="button" className="btn btn-sm" onClick={onOpenLabs}>
-              Mở trong Phòng Lab
+              Mở Phòng Lab
             </button>
           )}
         </div>
@@ -144,20 +134,20 @@ export function LocalImportView({ runtimeMode, onImported, onOpenLabs }: LocalIm
 
       <div className="grid-auto">
         {items.map((item) => (
-          <article key={item.relPath} className="panel" style={{ display: 'grid', gap: '0.65rem', alignContent: 'space-between' }}>
-            <div style={{ display: 'grid', gap: '0.35rem' }}>
+          <article key={item.relPath} className="panel" style={{ display: 'grid', gap: '0.6rem', alignContent: 'space-between' }}>
+            <div style={{ display: 'grid', gap: '0.32rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                <span className="badge badge-track">{item.type === 'directory' ? 'Thư mục bài CTF' : 'Tệp chứng cứ'}</span>
+                <span className="badge badge-track">{item.type === 'directory' ? 'Thư mục' : 'Tệp'}</span>
                 <span className={`badge badge-${item.difficulty}`}>{item.difficulty}</span>
               </div>
-              <h3 style={{ margin: 0, fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                <FolderOpen size={16} style={{ color: 'var(--evidence)', flexShrink: 0 }} />
+              <h3 style={{ margin: 0, fontSize: '0.96rem', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <FolderOpen size={15} style={{ color: 'var(--evidence)', flexShrink: 0 }} />
                 <span>{item.title}</span>
               </h3>
-              <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
+              <p className="line-clamp-2" style={{ margin: 0, fontSize: '0.83rem', color: 'var(--ink-muted)' }}>
                 {item.description}
               </p>
-              <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+              <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
                 {item.files.map((f) => `${f.name} (${(f.size / (1024 * 1024)).toFixed(2)} MB)`).join(' · ')}
               </div>
             </div>
@@ -165,16 +155,17 @@ export function LocalImportView({ runtimeMode, onImported, onOpenLabs }: LocalIm
             <button
               type="button"
               className={`btn btn-sm ${item.alreadyImported ? '' : 'btn-primary'}`}
+              style={{ justifySelf: 'start' }}
               onClick={() => handleImport(item.relPath)}
               disabled={importingPath === item.relPath}
             >
               <Import size={14} />
               <span>
                 {importingPath === item.relPath
-                  ? 'Đang phân tích & nhập...'
+                  ? 'Đang nhập...'
                   : item.alreadyImported
-                    ? 'Cập nhật lại vào Lab'
-                    : 'Nhập vào Phòng Lab'}
+                    ? 'Cập nhật lại'
+                    : 'Nhập vào Lab'}
               </span>
             </button>
           </article>

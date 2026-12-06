@@ -6,7 +6,9 @@ import {
   Globe,
   Layers,
   Menu,
+  Moon,
   Settings,
+  Sun,
   Wrench,
   X,
 } from 'lucide-react';
@@ -25,12 +27,12 @@ import type { Challenge, CtftimeEvent, LangMode, RoadmapModule, RuntimeMode, Set
 type TabId = 'roadmap' | 'lessons' | 'labs' | 'crawler' | 'local' | 'toolbox';
 
 const TAB_TITLES: Record<TabId, string> = {
-  roadmap: 'Lộ trình học CTF Forensics',
-  lessons: 'Bài học & Giáo trình Forensics',
-  labs: 'Phòng Lab & Kho bài tập',
-  crawler: 'Kho Tự động & Dịch thuật',
-  local: 'Nhập & Soi tệp từ máy',
-  toolbox: 'Toolbox & Cheat Sheet',
+  roadmap: 'Lộ trình CTF Forensics',
+  lessons: 'Bài học Forensics',
+  labs: 'Phòng Lab',
+  crawler: 'Kho Tự động',
+  local: 'Nhập từ máy',
+  toolbox: 'Toolbox',
 };
 
 function readStoredCompletedLessons(): string[] {
@@ -63,6 +65,11 @@ function applyThemeChoice(choice: ThemeChoice) {
   } catch {}
 }
 
+function getSystemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 export function App() {
   const [activeTab, setActiveTab] = useState<TabId>('roadmap');
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -88,8 +95,19 @@ export function App() {
   const [ctftimeEvents, setCtftimeEvents] = useState<CtftimeEvent[]>([]);
 
   const [theme, setTheme] = useState<ThemeChoice>(readStoredTheme);
+  const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(getSystemPrefersDark);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [loadError, setLoadError] = useState('');
+
+  const isDark = theme === 'dark' || (theme === 'system' && systemPrefersDark);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const mergeChallenges = useCallback((incoming: Challenge[]) => {
     if (incoming.length === 0) return;
@@ -177,6 +195,10 @@ export function App() {
     applyThemeChoice(next);
   };
 
+  const toggleLightDark = () => {
+    handleThemeChange(isDark ? 'light' : 'dark');
+  };
+
   const handleLangChange = async (next: LangMode) => {
     setLangMode(next);
     try {
@@ -191,6 +213,13 @@ export function App() {
     const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
     return { solved, total, pct };
   }, [challenges]);
+
+  const overallProgress = useMemo(() => {
+    const totalItems = LESSONS.length + stats.total;
+    const doneItems = completedLessonIds.length + stats.solved;
+    const pct = totalItems > 0 ? Math.round((doneItems / totalItems) * 100) : 0;
+    return { doneItems, totalItems, pct };
+  }, [completedLessonIds.length, stats.solved, stats.total]);
 
   const handleChallengeUpdated = (updated: Challenge) => {
     setChallenges((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
@@ -209,10 +238,6 @@ export function App() {
     setChallenges((prev) => prev.filter((c) => c.id !== id));
     api.roadmap().then(setModules).catch(() => {});
   };
-
-  const lessonProgressPct = useMemo(() => {
-    return LESSONS.length > 0 ? Math.round((completedLessonIds.length / LESSONS.length) * 100) : 0;
-  }, [completedLessonIds.length]);
 
   const toggleLessonCompleted = useCallback((lessonId: string) => {
     setCompletedLessonIds((prev) =>
@@ -253,18 +278,18 @@ export function App() {
 
       {/* Left Sidebar Navigation */}
       <aside className="sidebar" data-open={drawerOpen ? 'true' : undefined} aria-label="Thanh điều hướng chính">
-        <div>
-          <div className="brand" style={{ justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.72rem' }}>
-              <BrandLogo size={38} />
+        <div className="sidebar-top">
+          <div className="brand">
+            <div className="brand-mark">
+              <BrandLogo size={34} />
               <div>
                 <h1 className="brand-title">TraceLab</h1>
-                <p className="brand-sub">Digital Forensics Academy</p>
+                <p className="brand-sub">CTF Forensics</p>
               </div>
             </div>
             <button
               type="button"
-              className="btn btn-sm mobile-menu-btn"
+              className="icon-btn mobile-menu-btn"
               onClick={() => setDrawerOpen(false)}
               aria-label="Đóng menu"
             >
@@ -280,10 +305,10 @@ export function App() {
               onClick={() => selectTab('roadmap')}
             >
               <span className="nav-item-main">
-                <Compass size={17} />
+                <Compass size={16} />
                 <span>Lộ trình</span>
               </span>
-              <span className="nav-pill">5</span>
+              <span className="nav-pill tabular">5</span>
             </button>
 
             <button
@@ -293,7 +318,7 @@ export function App() {
               onClick={() => selectTab('lessons')}
             >
               <span className="nav-item-main">
-                <BookOpen size={17} />
+                <BookOpen size={16} />
                 <span>Bài học</span>
               </span>
               <span className="nav-pill tabular">
@@ -308,7 +333,7 @@ export function App() {
               onClick={() => selectTab('labs')}
             >
               <span className="nav-item-main">
-                <Layers size={17} />
+                <Layers size={16} />
                 <span>Phòng Lab</span>
               </span>
               <span className="nav-pill tabular">{challenges.length}</span>
@@ -321,7 +346,7 @@ export function App() {
               onClick={() => selectTab('crawler')}
             >
               <span className="nav-item-main">
-                <Globe size={17} />
+                <Globe size={16} />
                 <span>Kho Tự động</span>
               </span>
               {autoFeedItems.length > 0 && <span className="nav-pill tabular">+{autoFeedItems.length}</span>}
@@ -334,7 +359,7 @@ export function App() {
               onClick={() => selectTab('local')}
             >
               <span className="nav-item-main">
-                <FolderInput size={17} />
+                <FolderInput size={16} />
                 <span>Nhập từ máy</span>
               </span>
             </button>
@@ -346,7 +371,7 @@ export function App() {
               onClick={() => selectTab('toolbox')}
             >
               <span className="nav-item-main">
-                <Wrench size={17} />
+                <Wrench size={16} />
                 <span>Toolbox</span>
               </span>
             </button>
@@ -355,55 +380,28 @@ export function App() {
 
         <div className="sidebar-footer">
           <div className="sidebar-progress-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
-              <span style={{ color: 'var(--ink-muted)' }}>Bài học</span>
-              <strong className="tabular mono">
-                {completedLessonIds.length}/{LESSONS.length}
-              </strong>
+            <div className="sidebar-progress-head">
+              <span className="sidebar-progress-label">Tiến độ</span>
+              <span className="sidebar-progress-pct tabular mono">{overallProgress.pct}%</span>
             </div>
-            <div style={{ height: 5, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
-              <div
-                style={{
-                  width: `${lessonProgressPct}%`,
-                  height: '100%',
-                  background: 'var(--accent)',
-                  transition: 'width 0.25s ease',
-                }}
-              />
+            <div className="sidebar-progress-track" aria-hidden="true">
+              <div className="sidebar-progress-fill" style={{ width: `${overallProgress.pct}%` }} />
             </div>
-
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: '0.8rem',
-                marginTop: '0.2rem',
-              }}
-            >
-              <span style={{ color: 'var(--ink-muted)' }}>Phòng Lab</span>
-              <strong className="tabular mono">
-                {stats.solved}/{stats.total}
-              </strong>
+            <div className="sidebar-progress-meta">
+              <span className="tabular mono">
+                {completedLessonIds.length}/{LESSONS.length} bài · {stats.solved}/{stats.total} lab
+              </span>
+              <span
+                className="sync-dot-wrap"
+                title={
+                  syncStatus === 'syncing'
+                    ? 'Đang tự động cập nhật bài...'
+                    : `Đã đồng bộ (${autoFeedItems.length} bài)`
+                }
+              >
+                <span className={`sync-dot ${syncStatus === 'syncing' ? 'sync-dot-busy' : ''}`} />
+              </span>
             </div>
-            <div style={{ height: 5, borderRadius: 999, background: 'var(--bg-surface)', overflow: 'hidden' }}>
-              <div
-                style={{
-                  width: `${stats.pct}%`,
-                  height: '100%',
-                  background: 'var(--solved)',
-                  transition: 'width 0.25s ease',
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="sync-status">
-            <span className={`sync-dot ${syncStatus === 'syncing' ? 'sync-dot-busy' : ''}`} />
-            <span>
-              {syncStatus === 'syncing'
-                ? 'Đang tự động cập nhật bài...'
-                : `Đồng bộ tự động (${autoFeedItems.length} bài)`}
-            </span>
           </div>
         </div>
       </aside>
@@ -414,7 +412,7 @@ export function App() {
           <div className="topbar-title-group">
             <button
               type="button"
-              className="btn btn-sm mobile-menu-btn"
+              className="icon-btn mobile-menu-btn"
               onClick={() => setDrawerOpen(true)}
               aria-label="Mở menu điều hướng"
             >
@@ -453,12 +451,23 @@ export function App() {
 
             <button
               type="button"
-              className="btn btn-sm"
+              className="icon-btn"
+              onClick={toggleLightDark}
+              aria-label={isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+              title={isDark ? 'Giao diện sáng' : 'Giao diện tối'}
+              data-theme-toggle="true"
+            >
+              {isDark ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+
+            <button
+              type="button"
+              className="icon-btn"
               onClick={() => setSettingsOpen(true)}
               aria-label="Mở cài đặt"
+              title="Cài đặt"
             >
               <Settings size={15} />
-              <span>Cài đặt</span>
             </button>
           </div>
         </header>

@@ -226,46 +226,43 @@ export function ToolboxView() {
   };
 
   return (
-    <section aria-labelledby="toolbox-heading" style={{ display: 'grid', gap: '1rem' }}>
-      <div className="page-header">
-        <div>
-          <h2 id="toolbox-heading">Toolbox & Cheat Sheet Điều tra Số</h2>
-          <p>
-            Soi nhanh Magic Bytes trực tiếp trên trình duyệt, bộ giải mã đa chuẩn (Base64/Base32/Hex/ROT13/Zero-Width/XOR) và bảng tra lệnh.
-          </p>
-        </div>
-      </div>
-
+    <section aria-label="Toolbox và Cheat Sheet" style={{ display: 'grid', gap: '1rem' }}>
       <div className="subtabs" role="tablist" aria-label="Công cụ Toolbox">
         <button
           type="button"
+          role="tab"
+          aria-selected={subTab === 'inspector'}
           className={`btn btn-sm ${subTab === 'inspector' ? 'btn-primary' : ''}`}
           onClick={() => setSubTab('inspector')}
         >
           <FileUp size={14} />
-          <span>Soi tệp Hex & Magic Bytes</span>
+          <span>Soi Hex &amp; Magic</span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={subTab === 'decoder'}
           className={`btn btn-sm ${subTab === 'decoder' ? 'btn-primary' : ''}`}
           onClick={() => setSubTab('decoder')}
         >
           <Wrench size={14} />
-          <span>Bộ giải mã đa năng</span>
+          <span>Bộ giải mã</span>
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={subTab === 'cheatsheet'}
           className={`btn btn-sm ${subTab === 'cheatsheet' ? 'btn-primary' : ''}`}
           onClick={() => setSubTab('cheatsheet')}
         >
           <BookOpen size={14} />
-          <span>Cheat Sheet & Magic Bytes</span>
+          <span>Cheat Sheet &amp; Magic</span>
         </button>
       </div>
 
       {subTab === 'inspector' && (
         <div className="panel" style={{ display: 'grid', gap: '0.75rem' }}>
-          <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Soi Magic Bytes, Hex Dump & Strings (Client-side 4 KB)</h3>
+          <h3 style={{ margin: 0, fontSize: '0.98rem' }}>Soi Magic Bytes, Hex Dump &amp; Strings (4 KB đầu)</h3>
           <input
             type="file"
             aria-label="Chọn tệp trên máy để soi 4 KB đầu"
@@ -274,14 +271,14 @@ export function ToolboxView() {
           />
           {fileReport ? (
             <div style={{ display: 'grid', gap: '0.55rem' }}>
-              <div style={{ fontSize: '0.88rem' }}>
+              <div style={{ fontSize: '0.86rem' }}>
                 <strong className="mono">{fileReport.name}</strong> ({fileReport.size.toLocaleString('en-US')} bytes)
                 <div style={{ color: 'var(--evidence)', fontWeight: 600 }}>Nhận diện: {fileReport.magic}</div>
               </div>
               <pre className="hex-dump">{fileReport.hex}</pre>
               {fileReport.strings.length > 0 && (
                 <details className="forensic-details" open>
-                  <summary>Chuỗi ASCII tìm thấy ({fileReport.strings.length})</summary>
+                  <summary>Chuỗi ASCII ({fileReport.strings.length})</summary>
                   <div className="details-body">
                     <pre className="hex-dump">{fileReport.strings.join('\n')}</pre>
                   </div>
@@ -289,16 +286,16 @@ export function ToolboxView() {
               )}
             </div>
           ) : (
-            <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-              Chọn bất kỳ file ảnh, zip, pcap hoặc binary nào trên máy để kiểm tra chữ ký thật tại byte đầu mà không tải lên server.
+            <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.85rem' }}>
+              Chọn tệp bất kỳ để kiểm tra chữ ký thật ngay trên trình duyệt.
             </p>
           )}
         </div>
       )}
 
       {subTab === 'decoder' && (
-        <div className="panel" style={{ display: 'grid', gap: '0.75rem' }}>
-          <h3 style={{ margin: 0, fontSize: '1.05rem' }}>Bộ giải mã nhanh (CyberChef Mini)</h3>
+        <div className="panel" style={{ display: 'grid', gap: '0.7rem' }}>
+          <h3 style={{ margin: 0, fontSize: '0.98rem' }}>Bộ giải mã nhanh</h3>
           <select
             aria-label="Chọn phép giải mã"
             className="select"
@@ -307,24 +304,24 @@ export function ToolboxView() {
           >
             <option value="b64-dec">Base64 → Text</option>
             <option value="b64-enc">Text → Base64</option>
-            <option value="b32-dec">Base32 → Text (dùng cho Lab 14)</option>
-            <option value="hex-dec">Hex → Text (dùng cho Lab 03, 08, 15)</option>
+            <option value="b32-dec">Base32 → Text (Lab 14)</option>
+            <option value="hex-dec">Hex → Text (Lab 03, 08, 15)</option>
             <option value="hex-enc">Text → Hex</option>
             <option value="url-dec">URL Decode</option>
             <option value="rot13">ROT13 / Caesar 13</option>
-            <option value="zw-dec">Zero-Width Unicode (\u200b/\u200c) → Text (dùng cho Lab 13)</option>
-            <option value="xor-brute">Brute-force XOR 1 byte (ASCII)</option>
-            <option value="b64-xor-brute">Base64 → Brute-force XOR 1 byte (dùng cho Lab 12)</option>
+            <option value="zw-dec">Zero-Width Unicode (Lab 13)</option>
+            <option value="xor-brute">Brute-force XOR 1 byte</option>
+            <option value="b64-xor-brute">Base64 → XOR 1 byte (Lab 12)</option>
           </select>
           <textarea
             className="textarea mono"
-            style={{ minHeight: 96 }}
+            style={{ minHeight: 92 }}
             value={decoderInput}
             onChange={(e) => setDecoderInput(e.target.value)}
-            placeholder="Dán chuỗi hoặc nguyên dòng chứa ký tự tàng hình cần giải mã..."
+            placeholder="Dán chuỗi cần giải mã..."
           />
           <div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', marginBottom: 4 }}>Kết quả:</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)', marginBottom: 4 }}>Kết quả:</div>
             <pre className="hex-dump" style={{ maxHeight: 240, overflowY: 'auto', whiteSpace: 'pre-wrap' }}>
               {decodedResult}
             </pre>
@@ -334,13 +331,13 @@ export function ToolboxView() {
 
       {subTab === 'cheatsheet' && (
         <div style={{ display: 'grid', gap: '1rem' }}>
-          <div className="panel" style={{ display: 'grid', gap: '0.8rem' }}>
+          <div className="panel" style={{ display: 'grid', gap: '0.75rem' }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem' }}>
-              <h3 style={{ margin: 0, fontSize: '1.08rem' }}>Cheat Sheet lệnh thực chiến</h3>
+              <h3 style={{ margin: 0, fontSize: '0.98rem' }}>Lệnh thực chiến</h3>
               <input
                 type="search"
                 className="input"
-                style={{ width: 'min(300px, 100%)' }}
+                style={{ width: 'min(280px, 100%)' }}
                 placeholder="Lọc lệnh (tshark, vol, binwalk...)"
                 value={sheetQuery}
                 onChange={(e) => setSheetQuery(e.target.value)}
@@ -353,7 +350,7 @@ export function ToolboxView() {
                   style={{
                     border: '1px solid var(--border-subtle)',
                     borderRadius: 'var(--radius-sm)',
-                    padding: '0.6rem 0.75rem',
+                    padding: '0.58rem 0.72rem',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -375,15 +372,15 @@ export function ToolboxView() {
             </div>
           </div>
 
-          <div className="panel" style={{ display: 'grid', gap: '0.7rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.08rem' }}>Bảng tra cứu Magic Bytes chuẩn</h3>
+          <div className="panel" style={{ display: 'grid', gap: '0.65rem' }}>
+            <h3 style={{ margin: 0, fontSize: '0.98rem' }}>Bảng Magic Bytes</h3>
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
                   <tr>
                     <th>Định dạng</th>
                     <th>Chữ ký Hex (Offset 0)</th>
-                    <th>Ghi chú nhận diện</th>
+                    <th>Ghi chú</th>
                   </tr>
                 </thead>
                 <tbody>
