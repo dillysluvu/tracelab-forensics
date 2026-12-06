@@ -1,0 +1,12 @@
+node_modules/
+server/node_modules/
+client/node_modules/
+client/dist/
+data/tracelab.db
+data/tracelab.db-wal
+data/tracelab.db-shm
+.vercel/
+.env
+.env.*
+!.env.example
+*.log

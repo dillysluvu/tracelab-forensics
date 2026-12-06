@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name='color-scheme'][content='dark']) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name='color-scheme'][content='light']) {
+    color-scheme: light;
+  }
+
+  --bg-canvas: light-dark(#f3f5f8, #0d1117);
+  --bg-surface: light-dark(#ffffff, #151b24);
+  --bg-subtle: light-dark(#e8edf3, #1d2532);
+  --bg-code: light-dark(#f0f4f9, #0b0f16);
+
+  --ink-primary: light-dark(#141d29, #e6edf6);
+  --ink-muted: light-dark(#4d5e74, #8d9cb0);
+  --border-subtle: light-dark(#d4dde8, #273244);
+  --border-strong: light-dark(#b4c2d4, #38465d);
+
+  --accent: light-dark(#1d5fa8, #4ea1f3);
+  --accent-hover: light-dark(#164a85, #72b6f7);
+  --accent-soft: light-dark(#e4effb, #162942);
+
+  --evidence: light-dark(#b45309, #f59e0b);
+  --evidence-soft: light-dark(#fef3c7, #2c200b);
+
+  --solved: light-dark(#0f766e, #2dd4bf);
+  --solved-soft: light-dark(#ccfbf1, #0d2b28);
+
+  --danger: light-dark(#b91c1c, #f87171);
+  --danger-soft: light-dark(#fee2e2, #321518);
+
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}

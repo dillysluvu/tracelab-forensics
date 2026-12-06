@@ -1,0 +1,7 @@
+server/
+data/
+scripts/
+start.sh
+.git/
+node_modules/
+client/node_modules/

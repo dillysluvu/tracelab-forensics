@@ -1,0 +1,62 @@
+{
+  "lab-01-strings": {
+    "filename": "01_hidden_strings.bin",
+    "size": 3476,
+    "sha256": "3da2afc586903e58a71d6f47828e18dd0e91667803acdc34cded1a6ba9c6b132"
+  },
+  "lab-02-magic-png": {
+    "filename": "02_magic_corrupt.png",
+    "size": 408,
+    "sha256": "43ed7d2a01c2c778b31404bbad1caa0ba981210e03b7aa978de15fa9ce3f1482"
+  },
+  "lab-03-exif-jpg": {
+    "filename": "03_exif_dossier.jpg",
+    "size": 252,
+    "sha256": "c7b09a1c168d8ee82d7f2916cd3b48873bcb20d28ec767e66702f19eeff10e2e"
+  },
+  "lab-04-polyglot-zip": {
+    "filename": "04_polyglot_archive.png",
+    "size": 8218,
+    "sha256": "289294236f24345cc6161e8b6fe3d8a7a94f3cb73fa66b64fbe75cc5e15df603"
+  },
+  "lab-05-lsb-png": {
+    "filename": "05_lsb_pixels.png",
+    "size": 47602,
+    "sha256": "a553c89cea17760c0e9d2659b72360c999e9445b50e845caa9e282e78cc676b4"
+  },
+  "lab-06-wav-lsb": {
+    "filename": "06_secret_wave.wav",
+    "size": 16126,
+    "sha256": "d4d965854188b543e97d6c657ecee6e3a3088abe55a8e6ef8e553188c5aaf40f"
+  },
+  "lab-07-http-pcap": {
+    "filename": "07_http_leak.pcap",
+    "size": 663,
+    "sha256": "7bce8ef41142b89eedcb891f9e3ce700bd6c157bb03431a82a41b7c2894d7192"
+  },
+  "lab-08-dns-exfil": {
+    "filename": "08_dns_exfil.pcap",
+    "size": 1040,
+    "sha256": "50689e26f4c8943446b76871be5c56e691ff82768197af4b9fb9593d7112ddae"
+  },
+  "lab-09-usb-hid": {
+    "filename": "09_usb_keylogger.pcap",
+    "size": 3588,
+    "sha256": "33a21e167f79758372f8b92939563242184d4c2f78f6eb5aa1353352885accb4"
+  },
+  "lab-10-disk-carve": {
+    "filename": "10_carved_disk.img",
+    "size": 65536,
+    "sha256": "4a8c3d510be66680ff37a2ac78302c8da350e11eec2afb25697f4895575a58b1"
+  },
+  "lab-11-git-history": {
+    "filename": "11_git_history.tar.gz",
+    "size": 13061,
+    "sha256": "1fd4f15e6410c58beab5937e7cb8d310c9f0f903c71f911321a664882562f901"
+  },
+  "lab-12-breach-xor": {
+    "filename": "12_breach_bundle.zip",
+    "size": 1104,
+    "sha256": "8536b20fe8cbbe56375f17ba671425585ebfad986b7b99079ea029dd90668454"
+  }
+}

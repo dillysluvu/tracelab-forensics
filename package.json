@@ -1,0 +1,21 @@
+{
+  "name": "tracelab-forensics-academy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "description": "TraceLab — CTF Forensics Learning Platform (Vercel Cloud + Local SQLite)",
+  "dependencies": {
+    "cheerio": "^1.0.0"
+  },
+  "scripts": {
+    "generate:labs": "python3 scripts/generate_labs.py",
+    "build": "pnpm --dir client build",
+    "start": "node server/index.js",
+    "dev:server": "PORT=4174 node --watch server/index.js",
+    "dev:client": "pnpm --dir client dev",
+    "install:all": "pnpm install && pnpm --dir server install && pnpm --dir client install --config.strictDepBuilds=false"
+  }
+}
